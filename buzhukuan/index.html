@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>補助款</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#c8371e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script src="firebase-config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Schibsted+Grotesk:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 冷靜、清楚的辦公帳冊
+   IDEA: 補助款登記簿——畫好格線的帳冊頁
+   PICTURE: 預算總覽條（核定/撥款進度）＋格線清單本身
+   COLOUR+TYPE: 石灰紙底、黑字、磚紅點綴、白色內頁；Schibsted Grotesk 數字＋Noto Sans TC
+   LAYOUT: 標題列→預算總覽帶→篩選→帳冊表格；600px 以下表格堆疊 */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--pan:light-dark(#fff,#221f1c);--ink:light-dark(#141414,#efebe5);--mut:light-dark(#66625c,#a59f96);--line:light-dark(#d4d0c9,#38332e);--acc:#c8371e;--acc2:light-dark(#f6dfd9,#3b211b);--ok:light-dark(#2f6b3a,#7fc28b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.num{font-family:"Schibsted Grotesk","Noto Sans TC",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 16px;background:var(--pan)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,tr:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select,textarea{font-size:16px;background:var(--pan);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:100%}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px max(4vw,16px);max-width:1240px;margin:0 auto}
+header h1{margin:0;font-size:32px;line-height:1.05;font-weight:900;flex:1;white-space:nowrap}
+header h1 i{display:inline-block;width:12px;height:28px;background:var(--acc);margin-inline-end:12px;vertical-align:-3px}
+#status{font-size:13px;color:var(--mut)}
+@media(max-width:600px){#status{order:3;flex-basis:100%}header h1{font-size:26px}}
+</style>
+<header><h1><i></i>補助款</h1><span id="status">載入中…</span></header>
+<style>
+.tabs{display:flex;gap:4px;max-width:1240px;margin:0 auto;padding:0 max(4vw,16px);border-bottom:1px solid var(--line)}
+.tabs a{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 16px;color:var(--mut);text-decoration:none;font-weight:700;border-bottom:3px solid transparent;margin-bottom:-1px}
+.tabs a[aria-current=page]{color:var(--acc);border-color:var(--acc)}
+.tabs svg{width:20px;height:20px;flex:none}
+.view{max-width:1240px;margin:0 auto;padding:20px max(4vw,16px) 48px}
+.view[hidden]{display:none}
+.vh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px}.vh h2{margin:0;font-size:24px;line-height:1.1;flex:1}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,3vw,24px);margin-top:16px}
+.card h3{margin:0 0 10px;font-size:17px}
+@media(max-width:600px){
+ body{padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+ .tabs{position:fixed;inset-inline:0;bottom:0;z-index:5;background:var(--pan);border-top:1px solid var(--line);border-bottom:0;padding:0 0 env(safe-area-inset-bottom);gap:0;max-width:none}
+ .tabs a{flex:1;flex-direction:column;justify-content:center;gap:2px;min-height:62px;padding:0;font-size:12px;border-bottom:0;border-top:3px solid transparent;margin:0}
+ .tabs a[aria-current=page]{border-color:var(--acc)}
+ .view{padding-top:14px}
+}
+</style>
+<nav class="tabs" aria-label="分頁">
+<a href="#overview" data-v="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>總覽</a>
+<a href="#list" data-v="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.7.8 2.7 2.5 3 5.2"/></svg>名單</a>
+<a href="#stats" data-v="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>分析表</a>
+<a href="#settings" data-v="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>設定</a>
+</nav>
+
+<style>
+.rl{display:flex;gap:12px;align-items:flex-start;width:100%;min-height:56px;padding:10px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;text-align:start}.rl:first-of-type{border-top:0}.rl .logo{width:40px;height:40px;background-color:#fff}.rl small{display:block;color:var(--mut);font-size:14px}.rl .d{white-space:nowrap}
+.sheet{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,3vw,28px)}
+.kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0}
+.kp div{padding:4px 18px;border-inline-start:1px solid var(--line)}.kp div:first-child{border:0;padding-inline-start:0}
+.kp small{display:block;font-size:13px;color:var(--mut)}
+.kp b{display:block;font-size:clamp(22px,3vw,34px);line-height:1.15}
+.kp em{font-style:normal;font-size:13px;color:var(--mut)}
+.kp .bud{display:flex;align-items:center;gap:6px}
+.kp .bud button{min-height:32px;padding:0 10px;font-size:13px}
+.bar{position:relative;height:18px;border-radius:4px;background:var(--bg);margin-top:22px;overflow:hidden}
+.bar span{position:absolute;inset-block:0;inset-inline-start:0}
+.bar .ap{background:var(--acc2);border-inline-end:2px solid var(--acc)}.bar .pd{background:var(--acc)}
+.lg{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-top:8px}
+.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-inline-end:6px}
+@media(max-width:760px){.kp{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:14px}.kp div:nth-child(3){border:0;padding-inline-start:0}}
+</style>
+<section class="view" id="v-overview" hidden>
+<div class="vh"><h2>總覽</h2></div>
+<div class="sheet">
+  <div class="kp">
+    <div><small>總預算</small><span class="bud"><b class="num" id="kBud">—</b><button id="budBtn">設定</button></span><em id="kBudN"></em></div>
+    <div><small>補助款總額</small><b class="num" id="kSum">0</b><em id="kCnt"></em></div>
+    <div><small>剩餘可用</small><b class="num" id="kLeft">—</b><em id="kLeftN"></em></div>
+    <div><small>申請團隊</small><b class="num" id="kTeam">0</b><em id="kTeamN"></em></div>
+  </div>
+  <div class="bar" aria-hidden="true"><span class="pd" id="bPd"></span></div>
+  <div class="lg"><span><i style="background:var(--acc)"></i>已補助</span><span><i style="background:var(--bg);border:1px solid var(--line)"></i>預算剩餘</span></div>
+</div>
+<div class="card"><h3>最近輔導紀錄</h3><div id="recent"></div></div>
+</section>
+
+<style>
+.ls{max-width:1240px;margin:0 auto;padding:20px max(4vw,16px) 48px}
+.ft{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.ft input{flex:1 1 220px;width:auto}
+.cg{display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex:0 1 auto}.cg label{font-size:14px;color:var(--mut)}.cg select{width:auto;max-width:200px}.cg button{flex:none}
+.grp td{background:var(--bg);font-weight:700;font-size:14px;padding:8px 14px;cursor:default}
+@media(max-width:600px){.cg{flex:1 1 100%}.cg select{flex:1;max-width:none}.stack tr.grp{display:block}.stack tr.grp td{padding-inline-start:14px}.stack tr.grp td::before{display:none}}
+.chips{display:flex;gap:6px;overflow-x:auto}
+.chips button{flex:none;min-height:38px;border-radius:999px;padding:0 14px;font-size:14px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+table{width:100%;border-collapse:collapse;background:var(--pan);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th{text-align:start;font-size:13px;font-weight:700;color:var(--mut);padding:12px 14px;border-bottom:2px solid var(--ink)}
+td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--bg)}
+th.r,td.r{text-align:end}
+td small{display:block;color:var(--mut);font-size:13px}
+tfoot td{font-weight:700;border-top:2px solid var(--ink);border-bottom:0}
+.tag{display:inline-block;font-size:13px;padding:1px 10px;border-radius:999px;white-space:nowrap;border:1px solid var(--line)}
+.tag.paid{background:var(--acc);border-color:var(--acc);color:#fff}.tag.part{background:var(--acc2);border-color:var(--acc)}.tag.wait{color:var(--mut)}
+.lst{background:var(--pan);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.lh,.li{display:grid;grid-template-columns:52px minmax(0,2fr) minmax(0,1fr) minmax(0,1.4fr);gap:14px;align-items:center;padding:10px 16px}
+.lh{font-size:13px;font-weight:700;color:var(--mut);border-bottom:2px solid var(--ink)}
+.li{width:100%;min-height:68px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;text-align:start;font-size:16px}
+.li:last-child{border-bottom:0}.li:hover{background:var(--bg)}
+.li .logo{width:52px;height:52px;background-color:#fff}
+.li b{overflow-wrap:anywhere}.lc,.lu{color:var(--mut);overflow-wrap:anywhere}
+.lgp{background:var(--bg);font-weight:700;font-size:14px;padding:8px 16px;border-bottom:1px solid var(--line)}.lgp small{font-weight:400;color:var(--mut);margin-inline-start:8px}
+.lm{display:contents}
+.age{display:inline-block;margin-inline-start:8px;font-size:13px;font-weight:700;padding:1px 9px;border-radius:999px;background:var(--acc2);color:var(--acc);vertical-align:2px;white-space:nowrap}
+@media(max-width:600px){.lh{display:none}.li{grid-template-columns:52px minmax(0,1fr);row-gap:2px}.li .logo{grid-row:1/3}.li b{grid-column:2}.lm{display:block;grid-column:2;font-size:14px}.lm .lu::before{content:" · "}}
+.empty{text-align:center;color:var(--mut);padding:48px 16px;background:var(--pan);border:1px dashed var(--line);border-radius:12px}
+@media(max-width:600px){table{font-size:14px;border-radius:10px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 14px;padding-inline-start:calc(14px + 6em);text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:5.5em;margin-inline-start:-6em;color:var(--mut);font-size:13px}.stack td:empty{display:none}.stack tbody tr{border-bottom:1px solid var(--line)}.stack td.r{text-align:start}}
+</style>
+<section class="view" id="v-list" hidden>
+  <div class="vh"><h2>名單</h2><button class="pri" id="addBtn">＋ 新增申請</button></div>
+  <div class="ft">
+    <input id="q" type="search" placeholder="搜尋團隊、公司、地區…" aria-label="搜尋">
+    <div class="cg"><label for="catSel">分類</label><select id="catSel"></select><select id="catVal" aria-label="分類項目"></select><button type="button" id="catMng">管理分類</button></div>
+  </div>
+  <div id="tblWrap"></div>
+</section>
+
+<style>
+.sbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sbar label{color:var(--mut);font-size:14px}.sbar select{width:auto;min-width:160px}
+.hb{display:grid;grid-template-columns:minmax(0,7em) minmax(0,1fr) auto;gap:10px;align-items:center;margin:8px 0;font-size:15px}
+.hb .nm{overflow-wrap:anywhere}.hb .bw{height:14px;background:var(--bg);border-radius:3px;overflow:hidden}.hb .bw i{display:block;height:100%;background:var(--acc)}
+.hb .v{text-align:end;min-width:6.5em}
+.tt{width:100%;border-collapse:collapse;font-size:15px}.tt th,.tt td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:start}.tt th{font-size:13px;color:var(--mut);border-bottom:2px solid var(--ink)}.tt .r{text-align:end}.tt tfoot td{font-weight:700;border-top:2px solid var(--ink);border-bottom:0}
+.tt{background:none;border:0;border-radius:0}.tt tbody tr{cursor:default}.tt tbody tr:hover{background:none}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.g2 .card{margin-top:0}
+@media(max-width:760px){.g2{grid-template-columns:1fr}.hb{grid-template-columns:minmax(0,5.5em) minmax(0,1fr) auto}}
+</style>
+<section class="view" id="v-stats" hidden>
+  <div class="vh"><h2>分析表</h2><div class="sbar"><label for="stK">統計方式</label><select id="stK"></select></div></div>
+  <div class="card"><h3 id="stT">補助金額</h3><div id="stBars"></div></div>
+  <div class="card"><div class="scroll"><table class="tt" id="stTbl"></table></div></div>
+  <div class="g2" style="margin-top:16px">
+    <div class="card"><h3>補助金額排行</h3><div id="stTop"></div></div>
+    <div class="card"><h3>團隊年齡分布</h3><div id="stAge"></div></div>
+  </div>
+</section>
+
+<style>
+.sr{display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid var(--line)}.sr:first-child{border-top:0}
+.sr div{flex:1}.sr b{display:block}.sr small{display:block;color:var(--mut);font-size:14px;overflow-wrap:anywhere}
+.sr button{flex:none}
+</style>
+<section class="view" id="v-settings" hidden>
+  <div class="vh"><h2>設定</h2></div>
+  <div class="card" style="margin-top:0">
+    <div class="sr"><div><b>帳號</b><small id="sAcc"></small></div><button type="button" id="logoutBtn">登出</button></div>
+    <div class="sr"><div><b>總預算</b><small id="sBud"></small></div><button type="button" id="sBudBtn">修改</button></div>
+    <div class="sr"><div><b>提案單位選項</b><small id="sUnits"></small></div><button type="button" class="unitMng">管理</button></div>
+    <div class="sr"><div><b>分類方式</b><small id="sCats"></small></div><button type="button" id="sCatBtn">管理</button></div>
+  </div>
+  <div class="card">
+    <h3>匯出</h3>
+    <div class="sr"><div><b>匯出 Excel</b><small>所有團隊一隊一列，含補助款明細與輔導紀錄（照片不會放進 Excel）</small></div><button type="button" class="xBtn" id="xlsxBtn">匯出 .xlsx</button></div>
+    <div class="sr"><div><b>完整備份</b><small>全部資料和設定存成一個備份檔，之後可以用「還原備份」整個匯回來</small></div><button type="button" class="xBtn" id="jsonBtn">下載備份</button></div>
+    <div class="sr"><div><b>完整備份（含照片）</b><small>跟完整備份一樣，但連商標、店面和一頁簡報照片都一起存進檔案。檔案會比較大。</small></div><button type="button" class="xBtn" id="jsonPBtn">下載含照片備份</button></div>
+    <div class="sr"><div><b>複製清單</b><small>複製全部申請，直接貼到 Excel 或試算表</small></div><button type="button" id="csvBtn">複製</button></div>
+  </div>
+  <div class="card">
+    <h3>匯入</h3>
+    <div class="sr"><div><b>從 Excel 匯入</b><small>支援 .xlsx 和 .csv。第一列是欄位名稱，至少要有「團隊名稱」；欄位名稱和匯出的 Excel 相同。團隊名稱已經存在的會更新，沒有的會新增。可以先匯出一份當範本。</small></div><label class="upl"><input type="file" id="impX" accept=".xlsx,.xls,.csv" class="hide">選擇檔案</label></div>
+    <div class="sr"><div><b>還原備份</b><small>選擇備份 .json 檔（包括 Claude 版的「搬家用備份」），把資料、照片和設定匯回來。同一筆資料會用備份內容覆蓋，備份裡沒有的資料會保留。</small></div><label class="upl"><input type="file" id="impJ" accept=".json,application/json" class="hide">選擇檔案</label></div>
+    <p id="impMsg" style="color:var(--mut);font-size:14px;margin:8px 0 0"></p>
+  </div>
+</section>
+
+<style>
+.dlg{position:fixed;inset:0;background:rgb(0 0 0/.45);display:grid;place-items:center;padding:16px;z-index:10}
+.dlg form{background:var(--pan);border-radius:14px;width:min(720px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:22px}
+.dlg h2{margin:0 0 4px;font-size:22px}
+.dlg h3{font-size:14px;color:var(--acc);margin:22px 0 8px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.fg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}
+.fg.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fg label{font-size:13px;color:var(--mut);display:block}
+.fg .w{grid-column:1/-1}
+.fg label span,.lb{display:block;margin-bottom:3px;font-size:13px;color:var(--mut)}
+.sel{display:flex;gap:8px}.sel select{flex:1}.sel button{flex:none}
+.da{display:flex;gap:8px;margin-top:22px;flex-wrap:wrap;position:sticky;bottom:-22px;background:var(--pan);padding:12px 0 4px}.da .sp{flex:1}
+.del{color:var(--acc)}
+.sn textarea{border-color:var(--acc);background:var(--acc2)}
+.logo{flex:none;width:40px;height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg) center/contain no-repeat;display:grid;place-items:center;font-weight:700;font-size:15px;color:var(--mut)}
+.lgRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.upl{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:16px;color:var(--ink)}
+.tm{display:flex;gap:10px;align-items:flex-start}
+.one{position:relative;width:min(260px,100%);aspect-ratio:4/3;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:var(--bg);display:grid;place-items:center;color:var(--mut);font-size:13px}
+.one.wide{width:min(420px,100%)}
+.one img{width:100%;height:100%;object-fit:contain;background:#fff;display:block;cursor:zoom-in}
+.pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-bottom:8px}
+.pics:empty{display:none}
+.pics.ct img{object-fit:contain;background:#fff}
+.pic{position:relative;aspect-ratio:4/3;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:var(--bg)}
+.pic img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}
+.rm{position:absolute;top:4px;inset-inline-end:4px;min-height:30px;width:30px;padding:0;border-radius:50%;background:rgb(0 0 0/.6);color:#fff;border:0;font-size:16px;line-height:1}
+.sp2{display:flex;gap:4px;margin-top:6px;align-items:center}.sp2 img{width:44px;height:33px;object-fit:cover;border-radius:4px;border:1px solid var(--line)}
+.rows{display:grid;gap:8px;margin-bottom:10px}.rows:empty{display:none}
+.gr{display:grid;grid-template-columns:2em minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;align-items:end}
+.lr{display:grid;grid-template-columns:2em 170px minmax(0,1fr) 44px;gap:8px;align-items:start}
+.gr>b,.lr>b{align-self:center;color:var(--mut);font-size:13px;text-align:center}
+.gr label span,.lr label span{display:block;font-size:13px;color:var(--mut);margin-bottom:3px}
+.xb{min-height:44px;width:44px;padding:0;color:var(--acc)}
+.lr .xb{margin-top:22px}
+@media(max-width:600px){.gr{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.gr>b{display:none}.gr label:first-of-type{grid-column:1/-1}.lr{grid-template-columns:minmax(0,1fr) 44px}.lr>b{display:none}.lr label:last-of-type{grid-column:1/-1;grid-row:2}}
+td .flag{color:var(--acc);font-weight:700}
+.ul{list-style:none;margin:12px 0;padding:0}
+.ul li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}.ul li span{flex:1}
+.ul li button{min-height:36px;font-size:14px;color:var(--acc)}
+#cfm{z-index:15}
+#view{position:fixed;inset:0;background:rgb(0 0 0/.85);display:grid;place-items:center;padding:16px;z-index:30;cursor:zoom-out}
+#view img{max-width:100%;max-height:calc(100vh - 32px);border-radius:8px}
+#toast{position:fixed;inset-inline:0;bottom:20px;margin:auto;width:max-content;max-width:90vw;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;font-size:14px;z-index:40}
+@media(max-width:600px){.fg,.fg.c3{grid-template-columns:1fr}}
+</style>
+<div class="dlg hide" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dT">
+<form id="fm">
+  <h2 id="dT">新增申請</h2>
+  <div class="fg" style="margin-top:14px">
+    <div class="w"><span class="lb">商標（可多張）</span><div class="pics ct" id="logoBox"></div><div class="lgRow"><label class="upl"><input type="file" id="f_logos" accept="image/*" multiple class="hide">＋ 上傳商標照片</label><span id="logoMsg" style="font-size:13px;color:var(--mut)"></span></div></div>
+    <div class="w"><span class="lb">店面（可多張）</span><div class="pics" id="picBox"></div><div class="lgRow"><label class="upl" id="picUpl"><input type="file" id="f_pics" accept="image/*" multiple class="hide">＋ 上傳店面照片</label><span id="picMsg" style="font-size:13px;color:var(--mut)"></span></div></div>
+    <label><span>團隊名稱 *</span><input id="f_team" required></label>
+    <label><span>公司名稱</span><input id="f_company"></label>
+    <label><span>成立時間</span><input id="f_founded" type="date"></label>
+  </div>
+  <h3>資本額</h3>
+  <div class="fg c3">
+    <label><span>cm</span><input id="f_capCm"></label>
+    <label><span>kg</span><input id="f_capKg"></label>
+    <label><span>size</span><input id="f_capSize"></label>
+  </div>
+  <div class="fg" style="margin-top:12px">
+    <label class="w"><span>經歷</span><textarea id="f_exp" rows="3"></textarea></label>
+    <label class="w"><span>營業項目</span><textarea id="f_biz" rows="3"></textarea></label>
+  </div>
+  <h3>所在地</h3>
+  <div class="fg">
+    <label><span>縣市</span><select id="f_city"></select></label>
+    <label><span>地區</span><select id="f_dist"></select></label>
+    <label class="w"><span>地址</span><input id="f_addr"></label>
+  </div>
+  <h3>聯絡方式</h3>
+  <div class="fg">
+    <label><span>聯絡人</span><input id="f_contact"></label>
+    <label><span>電話</span><input id="f_phone" type="tel"></label>
+    <label class="w"><span>Email</span><input id="f_email" type="email"></label>
+  </div>
+  <h3>補助款</h3>
+  <div class="rows" id="gRows"></div>
+  <div class="lgRow"><button type="button" id="gAdd">＋ 新增一筆補助款</button><span class="num" id="gSum" style="font-size:14px;color:var(--mut)"></span></div>
+  <div class="fg" style="margin-top:18px">
+    <label class="w"><span>社群官網（一行一個網址）</span><textarea id="f_social" rows="2"></textarea></label>
+    <label class="w"><span>團隊優勢</span><textarea id="f_pros" rows="3"></textarea></label>
+    <label class="w"><span>團隊劣勢</span><textarea id="f_cons" rows="3"></textarea></label>
+    <div class="w"><label for="f_unit" class="lb">提案單位</label><div class="sel"><select id="f_unit"></select><button type="button" class="unitMng">管理選項</button></div></div>
+    <div class="w" id="custCats"></div>
+    <div class="w"><span class="lb">一頁簡報</span><div class="lgRow"><div class="one wide" id="p_brief"></div><label class="upl up1"><input type="file" data-slot="brief" accept="image/*" class="hide">上傳照片</label></div></div>
+    <label class="w"><span>備註</span><textarea id="f_note" rows="3"></textarea></label>
+    <label class="w sn"><span>特殊備註</span><textarea id="f_special" rows="2"></textarea></label>
+  </div>
+  <h3>輔導紀錄</h3>
+  <div class="rows" id="lRows"></div>
+  <div class="lgRow"><button type="button" id="lAdd">＋ 新增一筆輔導紀錄</button></div>
+  <div class="da"><button type="button" class="del hide" id="delBtn">刪除</button><span class="sp"></span><button type="button" id="cancelBtn">取消</button><button class="pri" type="submit">儲存</button></div>
+</form>
+</div>
+
+<div class="dlg hide" id="cfm" role="dialog" aria-modal="true"><form id="cfmF"><h2 id="cfmT"></h2><p id="cfmP" style="color:var(--mut)"></p><div class="fg hide" id="budWrap"><label class="w"><span>總預算（元）</span><input id="f_bud" type="number" min="0" inputmode="numeric"></label></div><div class="da"><span class="sp"></span><button type="button" id="cfmNo">取消</button><button class="pri" type="submit" id="cfmYes">確定</button></div></form></div>
+<div class="dlg hide" id="uDlg" role="dialog" aria-modal="true" aria-labelledby="uT"><form id="uF"><h2 id="uT">提案單位選項</h2><p style="color:var(--mut);margin:0">新增或刪除下拉選單裡的提案單位。刪除選項不會改到已經存好的申請。</p><ul class="ul" id="uList"></ul><div class="sel"><input id="uNew" placeholder="輸入新的提案單位" aria-label="新的提案單位"><button class="pri" type="submit">新增</button></div><div class="da"><span class="sp"></span><button type="button" id="uDone">完成</button></div></form></div>
+<div class="dlg hide" id="cDlg" role="dialog" aria-modal="true" aria-labelledby="cT"><form id="cF"><h2 id="cT">分類方式</h2><p style="color:var(--mut);margin:0">新增或刪除搜尋欄旁的分類。自己新增的分類，會在申請頁「提案單位」下面多一格可以填。</p><ul class="ul" id="cList"></ul><div class="sel"><input id="cNew" placeholder="輸入新的分類名稱，例如：產業別" aria-label="新的分類名稱"><button class="pri" type="submit">新增</button></div><div class="da"><span class="sp"></span><button type="button" id="cDone">完成</button></div></form></div>
+<style>
+#login{position:fixed;inset:0;background:var(--bg);z-index:50;display:grid;place-items:center;padding:20px;overflow:auto}
+#login form{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:24px;width:min(420px,100%);display:grid;gap:10px}
+#login h2{margin:0;font-size:28px;line-height:1.1}#login h2 i{display:inline-block;width:10px;height:24px;background:var(--acc);margin-inline-end:10px;vertical-align:-2px}
+#login label{font-size:14px;color:var(--mut)}#lgMsg{min-height:1.3em;color:var(--acc);font-size:14px}
+#login p{margin:0;color:var(--mut);font-size:14px}
+</style>
+<div id="login" class="hide"><form id="lgF" novalidate>
+<h2><i></i>補助款</h2><p>登入後資料存在你自己的帳號裡，換手機用同一組 Email 登入就在。和科學符號可以用同一個帳號。</p>
+<label for="lgE">Email</label><input id="lgE" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com">
+<label for="lgP">密碼（至少 6 個字）</label><input id="lgP" type="password" autocomplete="current-password">
+<div id="lgMsg" role="status"></div>
+<button class="pri" type="submit">登入</button><button type="button" id="lgUp">註冊新帳號</button><button type="button" id="lgRs" style="min-height:36px;font-size:14px">忘記密碼</button>
+</form></div>
+<div id="toast" class="hide" role="status"></div>
+<div id="view" class="hide" role="dialog" aria-modal="true" aria-label="照片"><img id="viewImg" alt="照片"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const n=v=>{const x=Number(v);return Number.isFinite(x)?x:0};
+const fmt=v=>n(v).toLocaleString('zh-TW');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const TW={'基隆市':'仁愛區,信義區,中正區,中山區,安樂區,暖暖區,七堵區','臺北市':'中正區,大同區,中山區,松山區,大安區,萬華區,信義區,士林區,北投區,內湖區,南港區,文山區','新北市':'板橋區,三重區,中和區,永和區,新莊區,新店區,樹林區,鶯歌區,三峽區,淡水區,汐止區,瑞芳區,土城區,蘆洲區,五股區,泰山區,林口區,深坑區,石碇區,坪林區,三芝區,石門區,八里區,平溪區,雙溪區,貢寮區,金山區,萬里區,烏來區','桃園市':'桃園區,中壢區,平鎮區,八德區,楊梅區,蘆竹區,大溪區,龍潭區,龜山區,大園區,觀音區,新屋區,復興區','新竹市':'東區,北區,香山區','新竹縣':'竹北市,竹東鎮,新埔鎮,關西鎮,湖口鄉,新豐鄉,芎林鄉,橫山鄉,北埔鄉,寶山鄉,峨眉鄉,尖石鄉,五峰鄉','苗栗縣':'苗栗市,頭份市,竹南鎮,後龍鎮,通霄鎮,苑裡鎮,卓蘭鎮,造橋鄉,西湖鄉,頭屋鄉,公館鄉,銅鑼鄉,三義鄉,大湖鄉,獅潭鄉,三灣鄉,南庄鄉,泰安鄉','臺中市':'中區,東區,南區,西區,北區,北屯區,西屯區,南屯區,太平區,大里區,霧峰區,烏日區,豐原區,后里區,石岡區,東勢區,和平區,新社區,潭子區,大雅區,神岡區,大肚區,沙鹿區,龍井區,梧棲區,清水區,大甲區,外埔區,大安區','彰化縣':'彰化市,員林市,鹿港鎮,和美鎮,溪湖鎮,田中鎮,北斗鎮,二林鎮,線西鄉,伸港鄉,福興鄉,秀水鄉,花壇鄉,芬園鄉,大村鄉,埔鹽鄉,埔心鄉,永靖鄉,社頭鄉,二水鄉,田尾鄉,埤頭鄉,芳苑鄉,大城鄉,竹塘鄉,溪州鄉','南投縣':'南投市,埔里鎮,草屯鎮,竹山鎮,集集鎮,名間鄉,鹿谷鄉,中寮鄉,魚池鄉,國姓鄉,水里鄉,信義鄉,仁愛鄉','雲林縣':'斗六市,斗南鎮,虎尾鎮,西螺鎮,土庫鎮,北港鎮,古坑鄉,大埤鄉,莿桐鄉,林內鄉,二崙鄉,崙背鄉,麥寮鄉,東勢鄉,褒忠鄉,臺西鄉,元長鄉,四湖鄉,口湖鄉,水林鄉','嘉義市':'東區,西區','嘉義縣':'太保市,朴子市,布袋鎮,大林鎮,民雄鄉,溪口鄉,新港鄉,六腳鄉,東石鄉,義竹鄉,鹿草鄉,水上鄉,中埔鄉,竹崎鄉,梅山鄉,番路鄉,大埔鄉,阿里山鄉','臺南市':'中西區,東區,南區,北區,安平區,安南區,永康區,歸仁區,新化區,左鎮區,玉井區,楠西區,南化區,仁德區,關廟區,龍崎區,官田區,麻豆區,佳里區,西港區,七股區,將軍區,學甲區,北門區,新營區,後壁區,白河區,東山區,六甲區,下營區,柳營區,鹽水區,善化區,大內區,山上區,新市區,安定區','高雄市':'新興區,前金區,苓雅區,鹽埕區,鼓山區,旗津區,前鎮區,三民區,楠梓區,小港區,左營區,仁武區,大社區,岡山區,路竹區,阿蓮區,田寮區,燕巢區,橋頭區,梓官區,彌陀區,永安區,湖內區,鳳山區,大寮區,林園區,鳥松區,大樹區,旗山區,美濃區,六龜區,內門區,杉林區,甲仙區,桃源區,那瑪夏區,茂林區,茄萣區','屏東縣':'屏東市,潮州鎮,東港鎮,恆春鎮,萬丹鄉,長治鄉,麟洛鄉,九如鄉,里港鄉,鹽埔鄉,高樹鄉,萬巒鄉,內埔鄉,竹田鄉,新埤鄉,枋寮鄉,新園鄉,崁頂鄉,林邊鄉,南州鄉,佳冬鄉,琉球鄉,車城鄉,滿州鄉,枋山鄉,三地門鄉,霧臺鄉,瑪家鄉,泰武鄉,來義鄉,春日鄉,獅子鄉,牡丹鄉','宜蘭縣':'宜蘭市,羅東鎮,蘇澳鎮,頭城鎮,礁溪鄉,壯圍鄉,員山鄉,冬山鄉,五結鄉,三星鄉,大同鄉,南澳鄉','花蓮縣':'花蓮市,鳳林鎮,玉里鎮,新城鄉,吉安鄉,壽豐鄉,光復鄉,豐濱鄉,瑞穗鄉,富里鄉,秀林鄉,萬榮鄉,卓溪鄉','臺東縣':'臺東市,成功鎮,關山鎮,卑南鄉,鹿野鄉,池上鄉,東河鄉,長濱鄉,太麻里鄉,大武鄉,綠島鄉,海端鄉,延平鄉,金峰鄉,達仁鄉,蘭嶼鄉','澎湖縣':'馬公市,湖西鄉,白沙鄉,西嶼鄉,望安鄉,七美鄉','金門縣':'金城鎮,金湖鎮,金沙鎮,金寧鄉,烈嶼鄉,烏坵鄉','連江縣':'南竿鄉,北竿鄉,莒光鄉,東引鄉'};
+const F=['team','company','founded','capCm','capKg','capSize','exp','biz','city','dist','addr','contact','phone','email','social','pros','cons','unit','note','special'];
+let pcol=null;
+let items=[],budget=null,units=[],col=null,setDoc=null,editId=null,cfmAct=null,loaded=false,cats=null,catK='',catV='';
+const DEF_CATS=[{k:'city',name:'縣市'},{k:'unit',name:'提案單位'}];
+const catList=()=>Array.isArray(cats)?cats:DEF_CATS;
+const catValOf=(r,k)=>k==='city'?(r.city||'').trim():k==='unit'?unitOf(r):(r?.cv&&typeof r.cv[k]==='string'?r.cv[k].trim():'');
+let assets=null,pics=[],logos=[],newUp=[],uploading=0,slot={brief:''},legacyLogo='';
+const logoIdsOf=r=>Array.isArray(r?.logoIds)?r.logoIds.filter(okId):(okId(r?.logoId)?[r.logoId]:[]);
+const okId=s=>typeof s==='string'&&/^[A-Za-z0-9_-]+$/.test(s);
+const PH='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+const photoCache=new Map();
+const picUrl=id=>photoCache.get(id)||PH;
+const photoWait=new Map();
+function getPhoto(id){
+  if(photoCache.has(id))return Promise.resolve(photoCache.get(id));
+  if(!pcol||!okId(id))return Promise.resolve('');
+  if(!photoWait.has(id))photoWait.set(id,(async()=>{
+    let s=null;try{s=await pcol.doc(id).get({source:'cache'})}catch(e){}
+    if(!s||!s.exists){try{s=await pcol.doc(id).get()}catch(e){s=null}}
+    const v=s&&s.exists?s.data().data:'';if(typeof v==='string'&&safeImg(v))photoCache.set(id,v);
+    photoWait.delete(id);return photoCache.get(id)||'';
+  })());
+  return photoWait.get(id);
+}
+function hydrate(root){(root||document).querySelectorAll('img[data-pid]').forEach(im=>{const id=im.dataset.pid,u=photoCache.get(id);if(u){if(im.getAttribute('src')!==u)im.src=u}else getPhoto(id).then(x=>{if(x)document.querySelectorAll('img[data-pid="'+id+'"]').forEach(i=>{if(i.getAttribute('src')!==x)i.src=x})})})}
+new MutationObserver(ms=>{for(const m of ms)for(const nd of m.addedNodes)if(nd.nodeType===1)hydrate(nd)}).observe(document.documentElement,{childList:true,subtree:true});
+const picIds=r=>Array.isArray(r?.storePics)?r.storePics.filter(okId):[];
+const safeImg=s=>typeof s==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s)?s:'';
+const logoSrc=r=>{const L=logoIdsOf(r);return L.length?picUrl(L[0]):safeImg(r?.logo)};
+const unitOf=r=>(r?.unit||r?.incub||'').trim();
+const allIds=r=>[...picIds(r),...logoIdsOf(r),r?.briefId].filter(okId);
+const logoHtml=r=>{const L=logoIdsOf(r),s=L.length?picUrl(L[0]):safeImg(r?.logo);return s?`<div class="logo"><img src="${s}"${L.length?` data-pid="${L[0]}"`:''} alt="商標" style="width:100%;height:100%;object-fit:contain;border-radius:inherit"></div>`:`<div class="logo" aria-hidden="true">${esc((r.team||'?').slice(0,1))}</div>`};
+function toast(t){const e=$('toast');e.textContent=t;e.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hide'),2400)}
+function shrinkBlob(file,m){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(),'image/jpeg',.86)};im.onerror=()=>{URL.revokeObjectURL(u);no()};im.src=u})}
+async function upload(f){const b=await shrinkBlob(f,1600);const a=await assets.upload(b);if(!okId(a?.id))throw 0;newUp.push(a.id);return a.id}
+async function dropAssets(ids){if(!assets)return;for(const id of ids){try{await assets.delete(id)}catch(e){}}}
+
+function drawSlot(k){
+  const src=slot[k]?picUrl(slot[k]):'';
+  $('p_'+k).innerHTML=src?`<img src="${src}" data-pid="${slot[k]}" alt="一頁簡報" data-z="1"><button type="button" class="rm" data-clr="${k}" aria-label="移除">×</button>`:'<span>尚未上傳</span>';
+}
+function drawPics(){
+  $('logoBox').innerHTML=(legacyLogo?`<div class="pic"><img src="${legacyLogo}" alt="商標" data-z="1"><button type="button" class="rm" data-lgold="1" aria-label="移除這張商標">×</button></div>`:'')+logos.map((id,i)=>`<div class="pic"><img src="${picUrl(id)}" data-pid="${id}" alt="商標 ${i+1}" data-z="1"><button type="button" class="rm" data-lg="${i}" aria-label="移除這張商標">×</button></div>`).join('');
+  const lc=logos.length+(legacyLogo?1:0);$('logoMsg').textContent=!assets?'':lc?lc+' 張':'';
+  $('picBox').innerHTML=pics.map((id,i)=>`<div class="pic"><img src="${picUrl(id)}" data-pid="${id}" alt="店面照片 ${i+1}" data-z="1"><button type="button" class="rm" data-rm="${i}" aria-label="移除這張照片">×</button></div>`).join('');
+  $('picMsg').textContent=!assets?'目前無法上傳照片':uploading?'上傳中…':(pics.length?pics.length+' 張':'');
+  document.querySelectorAll('#dlg .upl').forEach(e=>e.classList.toggle('hide',!assets));
+}
+function fillCity(c,d){
+  $('f_city').innerHTML='<option value="">請選擇縣市</option>'+Object.keys(TW).map(k=>`<option${k===c?' selected':''}>${k}</option>`).join('');
+  fillDist(c,d);
+}
+function fillDist(c,d){
+  const L=TW[c]?TW[c].split(','):[];
+  $('f_dist').innerHTML=(c?'<option value="">請選擇地區</option>':'<option value="">先選縣市</option>')+L.map(k=>`<option${k===d?' selected':''}>${k}</option>`).join('');
+  $('f_dist').disabled=!c;
+}
+function unitOpts(cur){
+  const L=[...units];if(cur&&!L.includes(cur))L.push(cur);
+  $('f_unit').innerHTML='<option value="">未選擇</option>'+L.map(u=>`<option value="${esc(u)}"${u===cur?' selected':''}>${esc(u)}</option>`).join('');
+}
+
+const grantsOf=r=>{if(Array.isArray(r?.grants))return r.grants.filter(g=>g&&typeof g==='object');const v=r?.approved!==''&&r?.approved!=null?r.approved:r?.applied;return v!==''&&v!=null?[{amt:String(v),hr:'',s:''}]:[]};
+const gTotal=r=>grantsOf(r).reduce((s,g)=>s+n(g.amt),0);
+const logsOf=r=>Array.isArray(r?.logs)?r.logs.filter(l=>l&&typeof l==='object'):[];
+
+function render(){
+  renderExtra();
+  const sum=items.reduce((s,r)=>s+gTotal(r),0),cnt=items.reduce((s,r)=>s+grantsOf(r).length,0);
+  $('kSum').textContent=fmt(sum);$('kCnt').textContent='共 '+cnt+' 筆補助款';
+  $('kBud').textContent=budget?fmt(budget):'未設定';$('kBudN').textContent=budget?'計畫可發出的總額':'按「設定」輸入預算';
+  $('kLeft').textContent=budget?fmt(Math.abs(budget-sum)):'—';
+  $('kLeftN').textContent=budget?(budget-sum>=0?'還可補助':'已超出預算'):'設定預算後顯示';
+  $('kLeft').style.color=budget&&budget-sum<0?'var(--acc)':'';
+  $('kTeam').textContent=items.length;$('kTeamN').textContent=items.filter(r=>grantsOf(r).length).length+' 隊已有補助款';
+  $('bPd').style.width=Math.min(sum/Math.max(budget||0,sum,1)*100,100)+'%';
+  const CL=catList();if(catK&&!CL.some(c=>c.k===catK)){catK='';catV=''}
+  $('catSel').innerHTML='<option value="">不分類</option>'+CL.map(c=>`<option value="${esc(c.k)}"${c.k===catK?' selected':''}>${esc(c.name)}</option>`).join('');
+  let vals=[];
+  if(catK){vals=[...new Set(items.map(r=>catValOf(r,catK)).filter(Boolean))];
+    if(catK==='city'){const o=Object.keys(TW);vals.sort((a,b)=>o.indexOf(a)-o.indexOf(b))}else if(catK==='unit'){const o=[...units];vals.sort((a,b)=>((o.indexOf(a)+1)||999)-((o.indexOf(b)+1)||999))}else vals.sort()}
+  if(catV&&catV!=='__none'&&!vals.includes(catV))catV='';
+  $('catVal').innerHTML='<option value="">全部</option>'+vals.map(s=>`<option value="${esc(s)}"${s===catV?' selected':''}>${esc(s)}</option>`).join('')+(catK?`<option value="__none"${catV==='__none'?' selected':''}>未填</option>`:'');
+  $('catVal').classList.toggle('hide',!catK);
+  const q=$('q').value.trim().toLowerCase();
+  const rows=items.filter(r=>(!catK||!catV||(catV==='__none'?!catValOf(r,catK):catValOf(r,catK)===catV))&&(!q||[...F.map(k=>r[k]),r.incub,...logsOf(r).map(l=>l.text),...Object.values(r.cv||{}),...grantsOf(r).map(g=>g.hr+' '+g.s)].join(' ').toLowerCase().includes(q)));
+  if(!items.length){$('tblWrap').innerHTML=`<div class="empty">${loaded?'還沒有任何申請。按「＋ 新增申請」記下第一個團隊。':'讀取資料中…'}</div>`;return}
+  if(!rows.length){$('tblWrap').innerHTML='<div class="empty">沒有符合的申請。</div>';return}
+  let seq=rows;
+  if(catK&&!catV){const G=new Map();rows.forEach(r=>{const v=catValOf(r,catK)||'未填';if(!G.has(v))G.set(v,[]);G.get(v).push(r)});const keys=[...vals.filter(v=>G.has(v)),...(G.has('未填')&&!vals.includes('未填')?['未填']:[])];seq=[];keys.forEach(k=>{const L=G.get(k);seq.push({__g:k,__n:L.length,__s:L.reduce((s,r)=>s+gTotal(r),0)},...L)})}
+  $('tblWrap').innerHTML=`<div class="lst"><div class="lh" aria-hidden="true"><span></span><span>團隊名稱</span><span>縣市</span><span>提案單位</span></div>${seq.map(r=>r.__g!==undefined?`<div class="lgp">${esc(r.__g)}<small>${r.__n} 隊</small></div>`:`<button type="button" class="li" data-id="${esc(r.id)}">${logoHtml(r)}<b>${esc(r.team)}${ageOf(r.founded)?`<span class="age">${ageOf(r.founded)}</span>`:''}</b><span class="lm"><span class="lc">${esc(r.city||'—')}</span><span class="lu">${esc(unitOf(r)||'—')}</span></span></button>`).join('')}</div>`;
+}
+
+function gRow(g,i){return`<div class="gr"><b>${i+1}</b><label><span>金額（元）</span><input class="g_amt" type="number" min="0" inputmode="numeric" value="${esc(g.amt)}"></label><label><span>HR</span><input class="g_hr" value="${esc(g.hr)}"></label><label><span>S</span><input class="g_s" value="${esc(g.s)}"></label><button type="button" class="xb" data-gx="${i}" aria-label="刪除第 ${i+1} 筆補助款">×</button></div>`}
+function lRow(l,i){return`<div class="lr"><b>${i+1}</b><label><span>日期</span><input class="l_date" type="date" value="${esc(l.date)}"></label><label><span>內容</span><textarea class="l_text" rows="2">${esc(l.text)}</textarea></label><button type="button" class="xb" data-lx="${i}" aria-label="刪除第 ${i+1} 筆輔導紀錄">×</button></div>`}
+const readG=()=>[...$('gRows').querySelectorAll('.gr')].map(d=>({amt:d.querySelector('.g_amt').value.trim(),hr:d.querySelector('.g_hr').value.trim(),s:d.querySelector('.g_s').value.trim()}));
+const readL=()=>[...$('lRows').querySelectorAll('.lr')].map(d=>({date:d.querySelector('.l_date').value,text:d.querySelector('.l_text').value.trim()}));
+function ageMo(s){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');if(!m)return null;const t=new Date();let mo=(t.getFullYear()-m[1])*12+(t.getMonth()+1-m[2]);if(t.getDate()<+m[3])mo--;return mo<0?null:mo}
+const STK=()=>{const L=[...DEF_CATS];catList().forEach(c=>{if(!L.some(x=>x.k===c.k))L.push(c)});return L};
+let stK='city';
+function renderExtra(){
+  const L=[];items.forEach(r=>logsOf(r).forEach(l=>L.push({r,l})));
+  L.sort((a,b)=>(b.l.date||'').localeCompare(a.l.date||''));
+  $('recent').innerHTML=L.length?L.slice(0,5).map(({r,l})=>`<button type="button" class="rl" data-id="${esc(r.id)}">${logoHtml(r)}<span style="flex:1;min-width:0"><b>${esc(r.team)}</b><small><span class="d num">${esc(l.date||'未填日期')}</span> · ${esc(l.text||'')}</small></span></button>`).join(''):'<p style="color:var(--mut);margin:0">還沒有輔導紀錄。打開名單裡的團隊，在申請頁最下面新增。</p>';
+  const K=STK();if(!K.some(c=>c.k===stK))stK='city';
+  $('stK').innerHTML=K.map(c=>`<option value="${esc(c.k)}"${c.k===stK?' selected':''}>${esc(c.name)}</option>`).join('');
+  const nm=K.find(c=>c.k===stK).name;
+  const G=new Map();items.forEach(r=>{const v=catValOf(r,stK)||'未填';const g=G.get(v)||{n:0,c:0,s:0};g.n++;g.c+=grantsOf(r).length;g.s+=gTotal(r);G.set(v,g)});
+  const rows=[...G.entries()].sort((a,b)=>b[1].s-a[1].s||b[1].n-a[1].n);
+  const tot=items.reduce((s,r)=>s+gTotal(r),0),mx=Math.max(1,...rows.map(x=>x[1].s));
+  $('stT').textContent='各'+nm+'補助金額';
+  $('stBars').innerHTML=rows.length?rows.map(([k,g])=>`<div class="hb"><span class="nm">${esc(k)}</span><span class="bw"><i style="width:${g.s/mx*100}%"></i></span><span class="v num">${fmt(g.s)}</span></div>`).join(''):'<p style="color:var(--mut);margin:0">新增申請後會顯示統計。</p>';
+  $('stTbl').innerHTML=`<thead><tr><th>${esc(nm)}</th><th class="r">隊數</th><th class="r">補助筆數</th><th class="r">補助金額</th><th class="r">占比</th></tr></thead><tbody>${rows.map(([k,g])=>`<tr><td>${esc(k)}</td><td class="r num">${g.n}</td><td class="r num">${g.c}</td><td class="r num">${fmt(g.s)}</td><td class="r num">${tot?Math.round(g.s/tot*100)+'%':'—'}</td></tr>`).join('')}</tbody><tfoot><tr><td>合計</td><td class="r num">${items.length}</td><td class="r num">${rows.reduce((s,x)=>s+x[1].c,0)}</td><td class="r num">${fmt(tot)}</td><td class="r num">${tot?'100%':'—'}</td></tr></tfoot>`;
+  const top=items.filter(r=>gTotal(r)>0).sort((a,b)=>gTotal(b)-gTotal(a)).slice(0,5),tm=Math.max(1,...top.map(gTotal));
+  $('stTop').innerHTML=top.length?top.map(r=>`<div class="hb"><span class="nm">${esc(r.team)}</span><span class="bw"><i style="width:${gTotal(r)/tm*100}%"></i></span><span class="v num">${fmt(gTotal(r))}</span></div>`).join(''):'<p style="color:var(--mut);margin:0">還沒有補助款資料。</p>';
+  const B=[['未滿1歲',0,12],['1–3歲',12,36],['3–5歲',36,60],['5–10歲',60,120],['10歲以上',120,1e9]].map(([t,a,b])=>[t,items.filter(r=>{const m=ageMo(r.founded);return m!=null&&m>=a&&m<b}).length]);
+  const un=items.filter(r=>ageMo(r.founded)==null).length;if(un)B.push(['未填成立時間',un]);
+  const am=Math.max(1,...B.map(x=>x[1]));
+  $('stAge').innerHTML=items.length?B.map(([t,c])=>`<div class="hb"><span class="nm">${t}</span><span class="bw"><i style="width:${c/am*100}%"></i></span><span class="v num">${c} 隊</span></div>`).join(''):'<p style="color:var(--mut);margin:0">新增申請後會顯示統計。</p>';
+  $('sBud').textContent=budget?fmt(budget)+' 元':'尚未設定';
+  $('sUnits').textContent=units.length?units.slice(0,4).join('、')+(units.length>4?'…':'')+'，共 '+units.length+' 個':'還沒有選項';
+  $('sCats').textContent=catList().length?catList().map(c=>c.name).join('、'):'沒有分類';
+}
+function ageOf(s){
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');if(!m)return'';
+  const t=new Date();let mo=(t.getFullYear()-m[1])*12+(t.getMonth()+1-m[2]);if(t.getDate()<+m[3])mo--;
+  if(mo<0)return'';if(mo<12)return mo<1?'未滿1個月':mo+'個月';return Math.floor(mo/12)+'歲';
+}
+function drawCust(r){
+  const C=catList().filter(c=>c.k!=='city'&&c.k!=='unit');
+  $('custCats').innerHTML=C.length?`<div class="fg">${C.map(c=>{const opts=[...new Set(items.map(x=>catValOf(x,c.k)).filter(Boolean))];return`<label><span>${esc(c.name)}</span><input data-cv="${esc(c.k)}" list="dl_${esc(c.k)}" value="${esc(catValOf(r||{},c.k))}"><datalist id="dl_${esc(c.k)}">${opts.map(o=>`<option value="${esc(o)}">`).join('')}</datalist></label>`}).join('')}</div>`:'';
+  $('custCats').classList.toggle('hide',!C.length);
+}
+function drawG(G){$('gRows').innerHTML=G.map(gRow).join('');gSum()}
+function gSum(){const G=readG();$('gSum').textContent=G.length?G.length+' 筆，合計 '+fmt(G.reduce((s,g)=>s+n(g.amt),0))+' 元':''}
+function drawL(L){$('lRows').innerHTML=L.map(lRow).join('')}
+
+function openForm(id){
+  editId=id||null;const r=id?items.find(x=>x.id===id):{};
+  $('dT').textContent=id?'編輯申請':'新增申請';$('delBtn').classList.toggle('hide',!id);
+  F.forEach(k=>{const e=$('f_'+k);if(e.tagName!=='SELECT')e.value=r?.[k]??''});
+  drawG(grantsOf(r));drawL(logsOf(r));
+  fillCity(r?.city||'',r?.dist||'');
+  unitOpts(id?unitOf(r):(catK==='unit'&&catV&&catV!=='__none'?catV:''));
+  drawCust(r);
+  slot={brief:okId(r?.briefId)?r.briefId:''};logos=logoIdsOf(r);legacyLogo=logos.length?'':safeImg(r?.logo);
+  pics=picIds(r);newUp=[];drawSlot('brief');drawPics();
+  $('dlg').classList.remove('hide');$('dlg').querySelector('form').scrollTop=0;
+}
+const closeForm=()=>$('dlg').classList.add('hide');
+function cancelForm(){if($('dlg').classList.contains('hide'))return;dropAssets(newUp);newUp=[];closeForm()}
+function confirmBox(title,msg,act,bud){$('cfmT').textContent=title;$('cfmP').textContent=msg;$('budWrap').classList.toggle('hide',!bud);$('cfmYes').textContent=bud?'儲存':'確定';cfmAct=act;$('cfm').classList.remove('hide');if(bud){$('f_bud').value=budget||'';$('f_bud').focus()}}
+async function saveSettings(){if(!setDoc)return;try{await setDoc.set(cats?{budget,units,cats}:{budget,units})}catch(e){toast('儲存失敗')}}
+
+async function save(rec){
+  if(!col){const i=items.findIndex(x=>x.id===rec.id);i>=0?items[i]=rec:items.push(rec);render();toast('目前無法連線，資料只暫存在這個畫面');return true}
+  try{const {id,...d}=rec;await col.doc(id).set(d);toast('已儲存');return true}catch(e){toast('儲存失敗，請再試一次');return false}
+}
+
+$('fm').addEventListener('submit',async e=>{e.preventDefault();
+  if(uploading){toast('照片還在上傳，請稍等一下');return}
+  const old=editId?items.find(x=>x.id===editId):null;
+  const r={...(old||{}),id:editId||('a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6))};
+  F.forEach(k=>r[k]=$('f_'+k).value.trim());
+  const cv={...(old?.cv||{})};$('custCats').querySelectorAll('[data-cv]').forEach(i=>{const v=i.value.trim();if(v)cv[i.dataset.cv]=v;else delete cv[i.dataset.cv]});r.cv=cv;
+  r.grants=readG().filter(g=>g.amt||g.hr||g.s);r.logs=readL().filter(l=>l.date||l.text);
+  delete r.applied;delete r.approved;delete r.paid;delete r.date;
+  r.logoIds=[...logos];delete r.logoId;r.logo=legacyLogo;r.briefId=slot.brief;r.storePics=[...pics];
+  if(r.unit)delete r.incub;
+  delete r.store;delete r.members;delete r.item;
+  r.created=old?.created||Date.now();r.updated=Date.now();
+  const keep=allIds(r),gone=[...allIds(old),...newUp].filter(id=>!keep.includes(id));
+  newUp=[];closeForm();if(await save(r))dropAssets(gone);
+});
+$('f_city').addEventListener('change',e=>fillDist(e.target.value,''));
+$('gAdd').onclick=()=>{const G=readG();G.push({amt:'',hr:'',s:''});drawG(G);const a=$('gRows').querySelectorAll('.g_amt');a[a.length-1].focus()};
+$('lAdd').onclick=()=>{const L=readL();L.push({date:today(),text:''});drawL(L);const a=$('lRows').querySelectorAll('.l_text');a[a.length-1].focus()};
+$('gRows').addEventListener('input',gSum);
+$('gRows').addEventListener('click',e=>{const b=e.target.closest('[data-gx]');if(b){const G=readG();G.splice(+b.dataset.gx,1);drawG(G)}});
+$('lRows').addEventListener('click',e=>{const b=e.target.closest('[data-lx]');if(b){const L=readL();L.splice(+b.dataset.lx,1);drawL(L)}});
+$('f_logos').addEventListener('change',async e=>{
+  const fs=[...e.target.files];e.target.value='';if(!fs.length||!assets)return;
+  uploading++;$('logoMsg').textContent='上傳中…';
+  for(const f of fs){try{logos.push(await upload(f))}catch(x){toast('有商標上傳失敗，請再試一次')}drawPics()}
+  uploading--;drawPics();
+});
+$('f_pics').addEventListener('change',async e=>{
+  const fs=[...e.target.files];e.target.value='';if(!fs.length||!assets)return;
+  uploading++;drawPics();
+  for(const f of fs){try{pics.push(await upload(f))}catch(x){toast('有照片上傳失敗，請再試一次')}drawPics()}
+  uploading--;drawPics();
+});
+document.querySelectorAll('input[data-slot]').forEach(inp=>inp.addEventListener('change',async e=>{
+  const k=inp.dataset.slot,f=e.target.files[0];e.target.value='';if(!f||!assets)return;
+  uploading++;$('p_'+k).innerHTML='<span>上傳中…</span>';
+  try{slot[k]=await upload(f)}catch(x){toast('上傳失敗，請再試一次')}
+  uploading--;drawSlot(k);
+}));
+$('dlg').addEventListener('click',e=>{
+  const rm=e.target.closest('[data-rm]');if(rm){pics.splice(+rm.dataset.rm,1);drawPics();return}
+  const lg=e.target.closest('[data-lg]');if(lg){logos.splice(+lg.dataset.lg,1);drawPics();return}
+  if(e.target.closest('[data-lgold]')){legacyLogo='';drawPics();return}
+  const cl=e.target.closest('[data-clr]');if(cl){const k=cl.dataset.clr;slot[k]='';drawSlot(k);return}
+  const z=e.target.closest('img[data-z]');if(z){$('viewImg').src=z.src;$('view').classList.remove('hide')}
+});
+$('view').onclick=()=>$('view').classList.add('hide');
+
+function drawUnits(){$('uList').innerHTML=units.length?units.map((u,i)=>`<li><span>${esc(u)}</span><button type="button" data-ud="${i}">刪除</button></li>`).join(''):'<li><span style="color:var(--mut)">還沒有選項，請在下面新增。</span></li>'}
+function openUnits(){drawUnits();$('uNew').value='';$('uDlg').classList.remove('hide');$('uNew').focus()}
+document.querySelectorAll('.unitMng').forEach(b=>b.onclick=openUnits);
+$('uF').addEventListener('submit',e=>{e.preventDefault();const v=$('uNew').value.trim();if(!v)return;if(units.includes(v)){toast('已經有這個選項');return}units=[...units,v];$('uNew').value='';drawUnits();saveSettings();if(!$('dlg').classList.contains('hide')){unitOpts($('f_unit').value||v);$('f_unit').value=$('f_unit').value||v}render()});
+$('uList').addEventListener('click',e=>{const b=e.target.closest('[data-ud]');if(!b)return;units=units.filter((_,i)=>i!==+b.dataset.ud);drawUnits();saveSettings();if(!$('dlg').classList.contains('hide'))unitOpts($('f_unit').value);render()});
+$('uDone').onclick=()=>$('uDlg').classList.add('hide');
+function drawCats(){const CL=catList();$('cList').innerHTML=CL.length?CL.map((c,i)=>`<li><span>${esc(c.name)}${c.k==='city'||c.k==='unit'?' <small style="color:var(--mut)">（內建）</small>':''}</span><button type="button" data-cd="${i}">刪除</button></li>`).join(''):'<li><span style="color:var(--mut)">目前沒有分類，請在下面新增。</span></li>'}
+$('catMng').onclick=()=>{drawCats();$('cNew').value='';$('cDlg').classList.remove('hide');$('cNew').focus()};
+$('cF').addEventListener('submit',e=>{e.preventDefault();const v=$('cNew').value.trim();if(!v)return;const CL=catList();if(CL.some(c=>c.name===v)){toast('已經有這個分類');return}
+  const k=v==='縣市'?'city':v==='提案單位'?'unit':'c'+Date.now().toString(36);if(CL.some(c=>c.k===k)){toast('已經有這個分類');return}
+  cats=[...CL,{k,name:v}];$('cNew').value='';drawCats();saveSettings();render();if(!$('dlg').classList.contains('hide'))drawCust(items.find(x=>x.id===editId)||{})});
+$('cList').addEventListener('click',e=>{const b=e.target.closest('[data-cd]');if(!b)return;const CL=catList(),c=CL[+b.dataset.cd];
+  confirmBox('刪除「'+c.name+'」分類？',c.k==='city'||c.k==='unit'?'只會從分類選單拿掉，申請裡填的資料不受影響；之後可以再新增回來。':'分類選單和申請頁會拿掉這一格；已經填的內容會保留，重新新增同名分類不會找回。',()=>{cats=catList().filter(x=>x.k!==c.k);if(catK===c.k){catK='';catV=''}drawCats();saveSettings();render()})});
+$('cDone').onclick=()=>$('cDlg').classList.add('hide');
+$('catSel').addEventListener('change',e=>{catK=e.target.value;catV='';render()});
+$('catVal').addEventListener('change',e=>{catV=e.target.value;render()});
+
+$('addBtn').onclick=()=>openForm();
+$('recent').addEventListener('click',e=>{const t=e.target.closest('[data-id]');if(t)openForm(t.dataset.id)});
+$('stK').addEventListener('change',e=>{stK=e.target.value;renderExtra()});
+$('sBudBtn').onclick=()=>$('budBtn').click();
+$('sCatBtn').onclick=()=>$('catMng').click();
+const VIEWS=['overview','list','stats','settings'];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'overview';VIEWS.forEach(x=>$('v-'+x).hidden=x!==v);document.querySelectorAll('.tabs a').forEach(a=>a.dataset.v===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));window.scrollTo(0,0)}
+window.addEventListener('hashchange',route);route();
+$('cancelBtn').onclick=cancelForm;
+$('delBtn').onclick=()=>{const id=editId,r=items.find(x=>x.id===id),ids=[...new Set([...allIds(r),...newUp])];newUp=[];closeForm();confirmBox('刪除這筆申請？','「'+(r?.team||'')+'」的資料和所有照片會被刪除，無法復原。',async()=>{if(col){try{await col.doc(id).delete();toast('已刪除');dropAssets(ids)}catch(e){toast('刪除失敗')}}else{items=items.filter(x=>x.id!==id);render()}})};
+$('budBtn').onclick=()=>confirmBox('設定總預算','這個計畫可以發出的補助款總額。',async()=>{const v=$('f_bud').value.trim();budget=v===''?null:n(v);render();saveSettings()},true);
+$('cfmF').addEventListener('submit',e=>{e.preventDefault();$('cfm').classList.add('hide');cfmAct&&cfmAct()});
+$('cfmNo').onclick=()=>$('cfm').classList.add('hide');
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;
+  if(!$('view').classList.contains('hide')){$('view').classList.add('hide');return}
+  if(!$('cfm').classList.contains('hide')){$('cfm').classList.add('hide');return}
+  if(!$('cDlg').classList.contains('hide')){$('cDlg').classList.add('hide');return}
+  if(!$('uDlg').classList.contains('hide')){$('uDlg').classList.add('hide');return}
+  if(!$('cfm').classList.contains('hide')){$('cfm').classList.add('hide');return}
+  cancelForm()});
+$('q').addEventListener('input',render);
+$('tblWrap').addEventListener('click',e=>{const t=e.target.closest('[data-id]');if(t)openForm(t.dataset.id)});
+const BASE_COLS=[['團隊名稱','team'],['公司名稱','company'],['成立時間','founded'],['資本額cm','capCm'],['資本額kg','capKg'],['資本額size','capSize'],['經歷','exp'],['營業項目','biz'],['縣市','city'],['地區','dist'],['地址','addr'],['聯絡人','contact'],['電話','phone'],['Email','email'],['補助款筆數','_gn'],['補助款總額','_gt'],['補助款明細（金額/HR/S）','_gd'],['社群官網','social'],['團隊優勢','pros'],['團隊劣勢','cons'],['提案單位','_unit'],['備註','note'],['特殊備註','special'],['輔導紀錄','_logs']];
+const cols=()=>[...BASE_COLS,...catList().filter(c=>c.k!=='city'&&c.k!=='unit').map(c=>[c.name,'cv:'+c.k])];
+function cell(r,k){
+  if(k==='_gn')return grantsOf(r).length;if(k==='_gt')return gTotal(r);
+  if(k==='_gd')return grantsOf(r).map(g=>[g.amt,g.hr,g.s].join('/')).join('；');
+  if(k==='_logs')return logsOf(r).map(l=>((l.date||'')+' '+(l.text||'')).trim()).join('；');
+  if(k==='_unit')return unitOf(r);if(k.startsWith('cv:'))return catValOf(r,k.slice(3));
+  return r[k]??'';
+}
+const stamp=()=>today().replace(/-/g,'');
+let dl=null,xlsxP=null;
+function loadXLSX(){if(window.XLSX)return Promise.resolve(window.XLSX);if(!xlsxP)xlsxP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>{xlsxP=null;no()};document.head.appendChild(s)});return xlsxP}
+async function saveFile(filename,data){
+  try{const b=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('已匯出')}catch(e){toast('匯出失敗，請再試一次')}
+}
+$('csvBtn').onclick=async()=>{
+  const C=cols(),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const txt=[C.map(c=>c[0]).join(',')].concat(items.map(r=>C.map(c=>q(cell(r,c[1]))).join(','))).join('\n');
+  try{await navigator.clipboard.writeText(txt);toast('已複製，可貼到 Excel 或試算表')}catch(e){toast('無法複製')}
+};
+$('xlsxBtn').onclick=async()=>{
+  let X;try{X=await loadXLSX()}catch(e){toast('Excel 工具載入失敗，請再試一次');return}
+  const C=cols(),aoa=[C.map(c=>c[0])].concat(items.map(r=>C.map(c=>{const v=cell(r,c[1]);return(c[1]==='_gt'||c[1]==='_gn')?n(v):String(v)})));
+  const ws=X.utils.aoa_to_sheet(aoa);ws['!cols']=C.map(c=>({wch:Math.max(8,Math.min(40,c[0].length*2+2))}));
+  const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'補助款');
+  saveFile('補助款_'+stamp()+'.xlsx',new Uint8Array(X.write(wb,{bookType:'xlsx',type:'array'})));
+};
+$('jsonPBtn').onclick=async()=>{
+  const ids=[...new Set(items.flatMap(allIds))],photos={};let i=0,bad=0;
+  for(const id of ids){i++;$('impMsg').textContent='打包照片中… '+i+' / '+ids.length;
+    const u=await getPhoto(id);if(u)photos[id]=u;else bad++;}
+  $('impMsg').textContent='';
+  const data={app:'補助款',version:2,exported:new Date().toISOString(),settings:{budget,units,cats:catList()},items:items.map(r=>({...r})),photos};
+  if(bad)toast(bad+' 張照片讀取失敗（離線時只能備份看過的照片），其餘照常備份');
+  saveFile('補助款含照片備份_'+stamp()+'.json',new Blob([JSON.stringify(data)]));
+};
+$('jsonBtn').onclick=()=>{
+  const data={app:'補助款',version:1,exported:new Date().toISOString(),settings:{budget,units,cats:catList()},items:items.map(r=>({...r}))};
+  saveFile('補助款備份_'+stamp()+'.json',JSON.stringify(data,null,1));
+};
+async function writeAll(list){
+  let ok=0;
+  for(const r of list){if(await saveQuiet(r))ok++;$('impMsg').textContent='匯入中… '+ok+' / '+list.length}
+  return ok;
+}
+async function saveQuiet(rec){
+  if(!col){const i=items.findIndex(x=>x.id===rec.id);i>=0?items[i]=rec:items.push(rec);render();return true}
+  try{const {id,...d}=rec;await col.doc(id).set(d);return true}catch(e){return false}
+}
+const newId=()=>'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const str=v=>v==null?'':String(v).trim();
+function toDate(v){
+  if(v instanceof Date&&!isNaN(v))return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');
+  const s=str(v).replace(/[./]/g,'-');const m=/^(\d{2,4})-(\d{1,2})-(\d{1,2})$/.exec(s);
+  if(m){let y=+m[1];if(y<1911)y+=1911;return y+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0')}
+  return s;
+}
+function parseRows(aoa){
+  const head=(aoa[0]||[]).map(str),C=cols(),idx={};
+  head.forEach((t,i)=>{const c=C.find(c=>c[0]===t)||(t.startsWith('補助款明細')?['','_gd']:null)||(t==='育成中心'?['','_unit']:null);if(c)idx[c[1]]=i});
+  if(idx.team==null)throw new Error('找不到「團隊名稱」欄位');
+  const out=[];
+  for(const row of aoa.slice(1)){
+    const g=k=>idx[k]==null?undefined:row[idx[k]];const team=str(g('team'));if(!team)continue;
+    const r={team};
+    BASE_COLS.forEach(([,k])=>{if(k.startsWith('_')||k==='team'||idx[k]==null)return;r[k]=k==='founded'?toDate(g(k)):str(g(k))});
+    if(idx._unit!=null)r.unit=str(g('_unit'));
+    if(idx._gd!=null)r.grants=str(g('_gd')).split(/[；;\n]/).map(s=>s.trim()).filter(Boolean).map(s=>{const[a='',hr='',x='']=s.split('/');return{amt:a.replace(/[^\d.]/g,''),hr:hr.trim(),s:x.trim()}});
+    else if(idx._gt!=null&&str(g('_gt')))r.grants=[{amt:str(g('_gt')).replace(/[^\d.]/g,''),hr:'',s:''}];
+    if(idx._logs!=null)r.logs=str(g('_logs')).split(/[；;\n]/).map(s=>s.trim()).filter(Boolean).map(s=>{const m=/^(\S+)\s*(.*)$/.exec(s);const d=toDate(m[1]);return /^\d{4}-\d{2}-\d{2}$/.test(d)?{date:d,text:m[2]}:{date:'',text:s}});
+    const cv={};C.filter(c=>c[1].startsWith('cv:')&&idx[c[1]]!=null).forEach(c=>{const v=str(g(c[1]));if(v)cv[c[1].slice(3)]=v});if(Object.keys(cv).length)r.cv=cv;
+    if(r.city&&!TW[r.city]){const t=r.city.replace('台','臺');if(TW[t])r.city=t}
+    out.push(r);
+  }
+  return out;
+}
+$('impX').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  $('impMsg').textContent='讀取中…';
+  let rows;
+  try{const X=await loadXLSX();const wb=X.read(await f.arrayBuffer(),{type:'array',cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];rows=parseRows(X.utils.sheet_to_json(ws,{header:1,defval:'',raw:true}))}
+  catch(x){$('impMsg').textContent='';toast(x?.message&&x.message.includes('團隊名稱')?x.message:'這個檔案無法讀取，請確認是 Excel 或 CSV');return}
+  $('impMsg').textContent='';
+  if(!rows.length){toast('檔案裡沒有可以匯入的團隊');return}
+  const byName=new Map(items.map(r=>[str(r.team),r]));let add=0,upd=0;
+  const list=rows.map(r=>{const o=byName.get(r.team);if(o){upd++;const m={...o,...r,cv:{...(o.cv||{}),...(r.cv||{})},updated:Date.now()};if(r.unit)delete m.incub;return m}add++;return{...r,id:newId(),created:Date.now(),updated:Date.now()}});
+  confirmBox('匯入 '+rows.length+' 個團隊？','會新增 '+add+' 筆、更新 '+upd+' 筆（以團隊名稱比對）。更新時，檔案裡有的欄位會蓋掉原本的內容，照片不受影響。',async()=>{const ok=await writeAll(list);$('impMsg').textContent='';toast(ok===list.length?'匯入完成，共 '+ok+' 筆':'匯入 '+ok+' 筆，'+(list.length-ok)+' 筆失敗')});
+});
+$('impJ').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  let d;try{d=JSON.parse(await f.text());if(d?.app!=='補助款'||!Array.isArray(d.items))throw 0}catch(x){toast('這不是補助款的備份檔');return}
+  const list=d.items.filter(r=>r&&typeof r==='object'&&typeof r.id==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(r.id)&&typeof r.team==='string');
+  const ex=new Set(items.map(r=>r.id)),upd=list.filter(r=>ex.has(r.id)).length;
+  confirmBox('還原備份？','備份日期：'+String(d.exported||'').slice(0,10)+'。共 '+list.length+' 筆'+(d.photos?'、'+Object.keys(d.photos).length+' 張照片':'')+'，其中 '+upd+' 筆會用備份內容覆蓋，'+(list.length-upd)+' 筆是新的。也會還原總預算、提案單位和分類設定。',async()=>{
+    const s=d.settings||{};
+    if(s.budget!==undefined)budget=s.budget==null?null:n(s.budget);
+    if(Array.isArray(s.units))units=[...new Set([...units,...s.units.filter(u=>typeof u==='string')])];
+    if(Array.isArray(s.cats)){const C=[...catList()];s.cats.forEach(c=>{if(c&&typeof c.k==='string'&&typeof c.name==='string'&&!C.some(x=>x.k===c.k))C.push({k:c.k,name:c.name})});cats=C}
+    saveSettings();
+    if(d.photos&&typeof d.photos==='object'){const P=Object.entries(d.photos).filter(([id,u])=>okId(id)&&safeImg(u));let i=0;for(let [id,u] of P){if(u.length>=900000){try{u=await fitPhoto(await (await fetch(u)).blob())}catch(e){continue}}photoCache.set(id,u);await quickW(pcol.doc(id).set({data:u,created:Date.now()}));$('impMsg').textContent='還原照片中… '+(++i)+' / '+P.length}}
+    const ok=await writeAll(list);$('impMsg').textContent='';render();toast(ok===list.length?'還原完成，共 '+ok+' 筆':'還原 '+ok+' 筆，'+(list.length-ok)+' 筆失敗')});
+});
+
+render();
+let FBA=null;
+const loadJS=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('load '+src));document.head.appendChild(s)});
+const quickW=p=>{p.catch(e=>{console.error(e);toast(e&&e.code==='permission-denied'?'資料庫拒絕寫入：請確認 Firestore 規則已加上補助款':'有資料沒有同步成功：'+(e&&e.code||''))});return Promise.race([p,new Promise(r=>setTimeout(r,navigator.onLine?4000:300))])};
+function dataUrlOf(blob){return new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=no;f.readAsDataURL(blob)})}
+async function fitPhoto(blob){
+  let u=await dataUrlOf(blob);if(u.length<900000)return u;
+  const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});
+  for(const [m,q] of [[1600,.75],[1400,.7],[1200,.65],[1000,.6],[800,.55]]){const k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);u=c.toDataURL('image/jpeg',q);if(u.length<900000)return u}
+  throw new Error('too big');
+}
+const AUTH_ERR={'auth/invalid-email':'Email 格式不正確','auth/user-not-found':'找不到這個帳號，第一次使用請按「註冊新帳號」','auth/wrong-password':'Email 或密碼不正確','auth/invalid-credential':'Email 或密碼不正確；第一次使用請按「註冊新帳號」','auth/email-already-in-use':'這個 Email 已經註冊過，請直接登入','auth/weak-password':'密碼至少要 6 個字','auth/too-many-requests':'嘗試太多次，請稍後再試','auth/network-request-failed':'連不上網路，第一次登入需要網路'};
+function loginView(){
+  $('login').classList.remove('hide');
+  const em=()=>$('lgE').value.trim(),pw=()=>$('lgP').value,say=t=>{$('lgMsg').textContent=t};
+  const go=async fn=>{if(!em())return say('請輸入 Email');if(fn!=='rs'&&pw().length<6)return say('密碼至少要 6 個字');say('處理中…');
+    try{if(fn==='in')await FBA.signInWithEmailAndPassword(em(),pw());else if(fn==='up')await FBA.createUserWithEmailAndPassword(em(),pw());else{await FBA.sendPasswordResetEmail(em());say('已寄出重設密碼的信，請到信箱收信（也看一下垃圾郵件）')}}
+    catch(e){say(AUTH_ERR[e.code]||('發生錯誤：'+(e.code||e.message)))}};
+  $('lgF').onsubmit=e=>{e.preventDefault();go('in')};$('lgUp').onclick=()=>go('up');$('lgRs').onclick=()=>go('rs');
+}
+function setStatus(){if(!loaded)return;$('status').textContent=(navigator.onLine?'已同步':'離線中，連線後自動同步')+' · '+items.length+' 筆'}
+addEventListener('online',setStatus);addEventListener('offline',setStatus);
+$('logoutBtn').onclick=()=>confirmBox('確定要登出嗎？','資料會留在你的帳號裡，下次登入就在。',async()=>{await FBA.signOut();location.reload()});
+(async()=>{
+  const timer=setTimeout(()=>{if(!loaded)$('status').textContent=navigator.onLine?'連線較慢，稍候…':'離線中，等待資料…'},10000);
+  try{
+    const base='https://www.gstatic.com/firebasejs/10.12.2/';
+    await loadJS(base+'firebase-app-compat.js');await loadJS(base+'firebase-auth-compat.js');await loadJS(base+'firebase-firestore-compat.js');
+    const APP=firebase.initializeApp(window.FIREBASE_CONFIG,'buzhukuan');FBA=APP.auth();
+    try{APP.firestore().settings({cacheSizeBytes:firebase.firestore.CACHE_SIZE_UNLIMITED,merge:true})}catch(e){}
+    try{await APP.firestore().enablePersistence({synchronizeTabs:true})}catch(e){console.warn('離線快取未啟用',e&&e.code)}
+    const u=await new Promise(ok=>{const off=FBA.onAuthStateChanged(x=>{off();ok(x)})});
+    FBA.onAuthStateChanged(x=>{if((x&&x.uid)!==(u&&u.uid))location.reload()});
+    if(!u){clearTimeout(timer);$('status').textContent='請先登入';loginView();return}
+    $('sAcc').textContent=u.email||'';
+    const db=APP.firestore(),root='buzhukuan/'+u.uid;
+    const ic=db.collection(root+'/items');pcol=db.collection(root+'/photos');
+    const sd=db.doc(root+'/settings/main');
+    col={doc:id=>({set:d=>quickW(ic.doc(id).set(d)),delete:()=>quickW(ic.doc(id).delete())})};
+    setDoc={set:d=>quickW(sd.set(d))};
+    assets={upload:async b=>{const data=await fitPhoto(b);const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);photoCache.set(id,data);quickW(pcol.doc(id).set({data,created:Date.now()}));return{id}},delete:async id=>{photoCache.delete(id);quickW(pcol.doc(id).delete())}};
+    hydrate();
+    ic.onSnapshot(s=>{if(s.metadata.fromCache&&!s.docs.length&&navigator.onLine&&!loaded)return;clearTimeout(timer);loaded=true;items=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.created||0)-(a.created||0));setStatus();render()},e=>{clearTimeout(timer);$('status').textContent=e&&e.code==='permission-denied'?'資料庫拒絕讀取：請確認 Firestore 規則已加上補助款':'讀取失敗，請重新整理'});
+    sd.onSnapshot(s=>{if(s.exists){const d=s.data();budget=d.budget??null;units=Array.isArray(d.units)?d.units.filter(u=>typeof u==='string'):[];cats=Array.isArray(d.cats)?d.cats.filter(c=>c&&typeof c.k==='string'&&typeof c.name==='string'):null;if(!$('cDlg').classList.contains('hide'))drawCats();render();if(!$('uDlg').classList.contains('hide'))drawUnits()}},()=>{});
+    drawPics();
+  }catch(e){clearTimeout(timer);console.error(e);$('status').textContent=navigator.onLine?'載入失敗，請重新整理':'離線中：第一次使用需要網路'}
+})();
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>

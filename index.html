@@ -1,0 +1,1890 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="科學符號"><meta name="theme-color" content="#2f6fde">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<title>科學符號</title>
+<style>
+:root{
+  --bg:#f5f6f8;--panel:#fff;--text:#1d2129;--muted:#6b7280;--line:#e5e7eb;
+  --accent:#2f6fde;--accent-weak:#e8f0fd;--danger:#d93838;--ok:#1f9d55;--radius:12px;
+  --shadow:0 1px 2px rgba(0,0,0,.05),0 4px 16px rgba(0,0,0,.06);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#121417;--panel:#1c1f24;--text:#e7e9ee;--muted:#9aa1ad;--line:#2c3038;
+  --accent:#6b9bff;--accent-weak:#1f2a40;--shadow:none}
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","Microsoft JhengHei",sans-serif;
+  background:var(--bg);color:var(--text);font-size:15px;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 12px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.danger{color:var(--danger)}
+button.ghost{border-color:transparent;background:transparent}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--accent)}
+.hidden{display:none!important}
+html,body{overflow-x:hidden;max-width:100%}
+/* 手機：輸入框文字至少 16px，避免 iPhone 點輸入框時自動放大畫面 */
+@media (max-width:720px), (pointer:coarse){ input,select,textarea{font-size:16px!important} }
+
+/* lock screen */
+#lock,#login{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px}
+.lockbox{width:100%;max-width:360px;background:var(--panel);border-radius:16px;padding:28px;box-shadow:var(--shadow);text-align:center}
+.lockbox h1{margin:6px 0 4px;font-size:22px}
+.lockbox p{color:var(--muted);margin:0 0 18px;font-size:13px;line-height:1.6}
+.lockbox input{margin-bottom:10px;text-align:center}
+.lockbox button{width:100%;margin-top:4px}
+.err{color:var(--danger);font-size:13px;min-height:18px;margin-top:8px}
+
+/* app */
+#app{display:flex;flex-direction:column;height:100%}
+header{display:flex;gap:8px;align-items:center;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line);
+  padding-top:max(10px,env(safe-area-inset-top))}
+header .title{font-weight:700;white-space:nowrap;font-size:17px;flex:1}
+header #acctBtn, header #lockNow, header #cloud, header #dirty{display:none!important}
+header input{order:10;flex:1 1 100%!important;max-width:none!important;margin-left:0!important}
+header{flex-wrap:wrap;row-gap:8px}
+header input{max-width:360px;margin-left:auto;min-width:0;flex:1 1 120px}
+.body{flex:1;display:flex;min-height:0}
+.navwrap{display:none!important}
+nav{flex:1;overflow:auto;padding:10px 8px}
+#navMore{display:none}
+nav button{display:flex;width:100%;justify-content:space-between;align-items:center;border:none;background:transparent;text-align:left;padding:9px 10px;margin-bottom:2px}
+nav button.on{background:var(--accent-weak);color:var(--accent);font-weight:600}
+nav .count{color:var(--muted);font-size:12px}
+main{flex:1;overflow:auto;padding:12px;padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+.list{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:6px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:4px}
+@media (min-width:721px){ .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))} }
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:16px 6px 12px;border-radius:14px;border:none;background:var(--panel);box-shadow:0 0 0 1px var(--line);min-height:96px}
+.tile .te{font-size:26px;line-height:1.1}
+.tile .tn{font-size:14px;color:var(--text);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile .tc{font-size:12px;color:var(--muted)}
+.tile.add{color:var(--accent);background:transparent;box-shadow:0 0 0 1px var(--line) inset}
+.tile.add .te{font-size:22px}
+.rows{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.rows .card{border:none;border-radius:0;border-bottom:1px solid var(--line);background:transparent}
+.rows .card:last-child{border-bottom:none}
+.rows .card .head{min-height:52px;padding:8px 12px 8px 14px}
+.chev{color:var(--muted);font-size:18px;width:14px;text-align:center;flex:none;transition:transform .15s}
+.chev.open{transform:rotate(90deg)}
+.topbar{display:flex;align-items:center;gap:8px;padding:2px 2px 8px}
+.topbar .back{border:none;background:transparent;color:var(--accent);padding:6px 4px;font-size:15px}
+.topbar .ttl{font-size:17px;font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.topbar .del{border:none;background:transparent;color:var(--muted);font-size:13px;padding:6px 4px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.card .head{display:flex;align-items:center;gap:9px;padding:7px 8px 7px 12px;cursor:pointer;min-height:48px}
+.card .head .ico{font-size:17px;width:22px;text-align:center;flex:none}
+.card .head .name{font-weight:600;font-size:15px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .head .sub{color:var(--muted);font-size:12px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .head .meta{flex:1;min-width:0}
+.card .head .qc{flex:none;padding:5px 8px;font-size:12px;border-radius:7px;color:var(--accent);background:var(--accent-weak);border-color:transparent}
+.card .head .arrow{color:var(--muted);font-size:12px;width:14px;text-align:center;flex:none}
+.sec{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--muted);padding:10px 4px 2px}
+.sec:first-child{padding-top:2px}
+.sec .n{font-weight:500;font-size:12px}
+.card .detail{border-top:1px solid var(--line);padding:6px 14px 12px}
+.row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px dashed var(--line)}
+.row:last-of-type{border-bottom:none}
+.row .lbl{width:110px;flex:none;color:var(--muted);font-size:13px}
+.row .val{flex:1;min-width:0;word-break:break-all;white-space:pre-wrap;font-family:ui-monospace,Consolas,monospace}
+.row .val.plain{font-family:inherit}
+.row button{padding:4px 8px;font-size:12px}
+.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+.empty{text-align:center;color:var(--muted);padding:50px 10px;line-height:1.8}
+.tag{font-size:11px;background:var(--accent-weak);color:var(--accent);border-radius:20px;padding:1px 8px;margin-left:6px;font-weight:500}
+.fab{position:fixed;right:18px;bottom:max(18px,env(safe-area-inset-bottom));width:54px;height:54px;border-radius:50%;
+  font-size:28px;line-height:1;padding:0;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+
+/* modal */
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+.modal{background:var(--panel);border-radius:16px;width:100%;max-width:520px;max-height:92vh;display:flex;flex-direction:column;box-shadow:var(--shadow)}
+.modal h2{margin:0;font-size:17px;padding:16px 18px;border-bottom:1px solid var(--line)}
+.modal .mbody{padding:14px 18px;overflow:auto}
+.modal .mfoot{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.field .inline{display:flex;gap:6px}
+.field .inline input{flex:1}
+.field .inline button{flex:none;padding:6px 9px;font-size:12px}
+.menu-list button{display:block;width:100%;text-align:left;margin-bottom:8px}
+.menu-list small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:20px;font-size:13px;z-index:20}
+.dirty{color:#d97706;font-size:12px;white-space:nowrap}
+.phs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
+.ph{position:relative;width:84px;height:84px;padding:0;border-radius:8px;overflow:hidden;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted)}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph .x{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;border:none;font-size:12px;line-height:22px;padding:0}
+.viewer{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:30;display:flex;align-items:center;justify-content:center;padding:12px}
+.viewer img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
+.viewer button{position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;background:rgba(255,255,255,.15);color:#fff;border:none;font-size:16px}
+.catbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 2px 6px}
+.catbar button{padding:5px 10px;font-size:13px}
+.acct{flex:none;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--accent-weak);color:var(--accent);border-color:transparent;font-weight:600}
+.lockbox #acctName{margin-bottom:10px}
+.ocr{background:var(--accent-weak);border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.ocr .st{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5}
+.ocr .cands{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ocr .cands button{font-family:ui-monospace,Consolas,monospace;font-size:13px;padding:5px 9px}
+.ocr details{margin-top:8px;font-size:12px;color:var(--muted)}
+.ocr pre{white-space:pre-wrap;word-break:break-all;background:var(--panel);border-radius:6px;padding:8px;max-height:160px;overflow:auto;margin:6px 0 0}
+
+@media (max-width:720px){
+  .body{flex-direction:column}
+  .navwrap{width:auto;flex-direction:row;align-items:center;border-right:none;border-bottom:1px solid var(--line)}
+  nav{display:flex;gap:6px;overflow-x:auto;padding:7px 4px 7px 10px;scrollbar-width:none}
+  nav::-webkit-scrollbar{display:none}
+  nav button{width:auto;white-space:nowrap;border:1px solid var(--line);border-radius:20px;padding:5px 11px;margin:0;font-size:14px}
+  nav .count{margin-left:5px}
+  .navwrap.open{align-items:flex-start}
+  .navwrap.open nav{flex-wrap:wrap;overflow:visible}
+  #navMore{display:block;flex:none;margin:0 8px 0 4px;padding:5px 10px;border-radius:20px;font-size:14px}
+  header{flex-wrap:wrap;row-gap:8px;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top))}
+  header input{padding:8px 11px}
+  .acct #acctLabel{display:none}
+  .acct{padding:7px 10px}
+  #cloud .ctext, #dirty .ctext{display:none}
+  #cloud, #dirty{margin-left:auto;font-size:16px}
+  header > button{padding:7px 11px}
+  main{padding:8px}
+  .row .lbl{width:84px}
+}
+</style>
+</head>
+<body>
+
+<!-- 鎖定畫面 -->
+<div id="lock">
+  <div class="lockbox">
+    <div style="font-size:40px">🔐</div>
+    <h1>科學符號</h1>
+    <p id="lockHint">輸入主密碼解鎖</p>
+    <form id="lockForm" autocomplete="off">
+      <select id="acctSel" aria-label="帳戶" style="margin-bottom:10px;text-align:center"></select>
+      <input id="acctName" type="text" placeholder="帳戶名稱（例如：我、婷婷）" class="hidden" maxlength="30">
+      <input id="pw1" type="password" placeholder="主密碼" autocomplete="current-password">
+      <input id="pw2" type="password" placeholder="再輸入一次主密碼" class="hidden" autocomplete="new-password">
+      <button class="primary" type="submit" id="lockBtn">解鎖</button>
+    </form>
+    <div class="err" id="lockErr"></div>
+    <p id="srcSwitch" class="hidden" style="font-size:12px;background:var(--accent-weak);border-radius:8px;padding:8px 10px;margin:10px 0 0"></p>
+    <p style="margin:12px 0 0;font-size:13px"><a href="#" id="lockImport">📥 從備份檔或 app 檔匯入資料</a></p>
+    <input type="file" id="lockFile" accept=".json,.html,.htm,application/json,text/html" class="hidden">
+    <p id="lockNote" style="margin-top:12px;font-size:12px">資料只存在這台裝置與這個檔案中，以 AES‑256 加密。<br>主密碼忘記就無法復原，請務必記牢。</p>
+    <p id="lockCloud" class="hidden" style="margin-top:4px;font-size:12px"></p>
+    <p id="lockVer" style="margin-top:4px;font-size:11px;color:var(--muted)"></p>
+  </div>
+</div>
+
+<!-- 登入畫面（GitHub 版） -->
+<div id="login" class="hidden">
+  <div class="lockbox">
+    <div style="font-size:40px">🔐</div>
+    <h1>科學符號</h1>
+    <p id="loginHint">登入你的雲端帳號</p>
+    <form id="loginForm" autocomplete="on">
+      <input id="lgEmail" type="email" placeholder="Email" autocomplete="username" style="margin-bottom:10px;text-align:center">
+      <input id="lgPw" type="password" placeholder="登入密碼（至少 6 個字）" autocomplete="current-password" style="margin-bottom:10px;text-align:center">
+      <button class="primary" type="submit" id="lgIn" style="width:100%">登入</button>
+    </form>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button id="lgUp" type="button" style="flex:1">註冊新帳號</button>
+      <button id="lgReset" type="button" style="flex:1">忘記登入密碼</button>
+    </div>
+    <div class="err" id="lgErr"></div>
+    <p style="margin-top:14px;font-size:12px;line-height:1.6">這組是「登入」用的帳號密碼。登入後，還要輸入「主密碼」才能解開資料；主密碼只在你的裝置上使用，不會上傳。</p>
+  </div>
+</div>
+
+<!-- 主畫面 -->
+<div id="app" class="hidden">
+  <header>
+    <span class="title">科學符號</span>
+    <button id="acctBtn" title="切換帳戶" class="acct">👤 <span id="acctLabel"></span> ▾</button>
+    <input id="search" type="search" placeholder="搜尋">
+    <span id="dirty" class="dirty hidden" title="手機或其他裝置上的副本尚未更新">●<span class="ctext"> 有新變更</span></span>
+    <span id="cloud" class="dirty hidden" style="color:var(--muted)"></span>
+    <button id="menuBtn" title="選單">☰</button>
+    <button id="lockNow" title="鎖定">🔒</button>
+  </header>
+  <div class="body">
+    <div class="navwrap" id="navwrap"><nav id="nav"></nav><button id="navMore" title="顯示全部分類">⋯</button></div>
+    <main><div class="list" id="list"></div></main>
+  </div>
+  <button class="primary fab" id="addBtn" title="新增">＋</button>
+</div>
+
+<div id="modalRoot"></div>
+
+<!-- 加密後的資料區：由「下載 app 檔」自動寫入，請勿手動修改 -->
+<script id="vault-data" type="application/json">null</script>
+
+<script id="app-main">
+(function(){
+'use strict';
+
+// 抓取原始檔案內容（在畫面變動前），供「下載 app 檔」使用
+const SOURCE_HTML = (function(){
+  // 只保留這個 app 自己的程式碼（在 Claude 網頁裡開啟時，平台可能另外加入腳本）
+  const root = document.documentElement.cloneNode(true);
+  root.querySelectorAll('script').forEach(sc=>{ if(sc.id!=='vault-data' && sc.id!=='app-main') sc.remove(); });
+  return '<!DOCTYPE html>\n' + root.outerHTML;
+})();
+
+const ITER = 310000;
+let LS_OLD = 'pwbook.vault.v1';          // 舊版（單一帳戶）
+let LS_PROFILES = 'pwbook.profiles.v2';  // 多帳戶
+let LS_LAST = 'pwbook.lastAccount';
+let IDB_NAME = 'pwbook-img';
+function setStorageNamespace(uid){   // GitHub 版：每個登入帳號在這台裝置的資料分開存
+  const pre = 'kexue.' + uid + '.';
+  LS_OLD = pre + 'vault.v1'; LS_PROFILES = pre + 'profiles.v2'; LS_LAST = pre + 'lastAccount';
+  IDB_NAME = 'kexue-img-' + uid; idbP = null;
+}
+const IDLE_MS = 5 * 60 * 1000;
+const APP_VERSION = 'v32（2026-12-10）';
+const IN_CLAUDE = !!(window.claude && typeof window.claude.use === 'function');   // 是否在 Claude 的 artifact 裡開啟
+const FB_MODE = !IN_CLAUDE && !!(window.firebase && window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey && !/請填|YOUR_/.test(window.FIREBASE_CONFIG.apiKey));   // GitHub 版：用 Firebase 同步
+const CLOUD_MODE = IN_CLAUDE || FB_MODE;
+let fbUser = null, fbDb = null;
+const enc = new TextEncoder(), dec = new TextDecoder();
+
+/* ---------- 模版：分類與欄位（依原有 Excel 整理） ---------- */
+const COMMON = [
+  {label:'網址'},
+  {label:'持有人', hint:'自己可留空；代管他人帳號時填名字'},
+  {label:'備註', multiline:true}
+];
+const STOCK_OPTIONS = ['新光證券','台新證券','國泰證券','元大證券','富邦證券'];
+const STOCK_CAT = {id:'stock', name:'證券', icon:'📈', nameOptions:STOCK_OPTIONS.slice(), hideCommon:['網址'], fields:[{label:'帳號(使用者代號)'},{label:'密碼',secret:true},
+  {label:'交易密碼',secret:true},{label:'憑證密碼',secret:true},{label:'證券帳號',secret:true}]};
+const LIFEPAY_OPTIONS = ['LINE Pay','街口支付','全支付','悠遊付','iPASS MONEY','icash Pay','Pi 拍錢包','台灣 Pay'];
+const BANK_OPTIONS = ['中國信託','國泰世華','台新銀行（Richart）','新光銀行','中華郵政','LINEBANK','富邦銀行','玉山銀行','王道銀行','合作金庫','華南銀行'];
+const TEMPLATE = [
+  {id:'wifi',  name:'網路 Wi‑Fi', icon:'📶', fields:[{label:'網路名稱(SSID)'},{label:'密碼',secret:true}], hideCommon:['網址','持有人']},
+  {id:'mail',  name:'信箱',       icon:'✉️', fields:[{label:'帳號'},{label:'密碼',secret:true}],
+     nameOptions:['Gmail','Hotmail','Yahoo'], hideCommon:['網址','持有人']},
+  {id:'bank',  name:'金融',       icon:'🏦', nameOptions:BANK_OPTIONS.slice(), hideCommon:['網址'], photos:true, fields:[{label:'帳戶號碼',secret:true},{label:'帳號(使用者代號)'},{label:'密碼',secret:true},{label:'提款密碼',secret:true},
+      {label:'交易密碼',secret:true},{label:'設備綁定密碼',secret:true},{label:'轉帳密碼',secret:true},{label:'存簿密碼',secret:true},
+      {label:'國外提款密碼',secret:true},{label:'PIN',secret:true},{label:'卡號',secret:true}]},
+  STOCK_CAT,
+  {id:'lifepay', name:'生活支付', icon:'💳', nameOptions:LIFEPAY_OPTIONS.slice(), hideCommon:['網址'],
+     fields:[{label:'帳戶號碼',secret:true},{label:'帳號(使用者代號)'},{label:'密碼',secret:true},{label:'提款密碼',secret:true},
+      {label:'交易密碼',secret:true},{label:'設備綁定密碼',secret:true},{label:'轉帳密碼',secret:true},{label:'存簿密碼',secret:true},
+      {label:'國外提款密碼',secret:true},{label:'PIN',secret:true},{label:'卡號',secret:true}]},
+  {id:'general',name:'一般',      icon:'📱', fields:[{label:'帳號'},{label:'密碼',secret:true},{label:'支付密碼',secret:true},{label:'驗證碼',secret:true}]},
+  {id:'chat',  name:'通訊',       icon:'💬', fields:[{label:'帳號'},{label:'密碼',secret:true},{label:'錢包密碼',secret:true}]},
+  {id:'shop',  name:'購物',       icon:'🛒', fields:[{label:'帳號'},{label:'密碼',secret:true},{label:'支付密碼',secret:true},{label:'驗證碼',secret:true}]},
+  {id:'study', name:'學習',       icon:'📚', fields:[{label:'帳號'},{label:'密碼',secret:true}]},
+  {id:'secret',name:'機密',       icon:'🗝️', fields:[{label:'帳號'},{label:'密碼',secret:true},{label:'內容',secret:true,multiline:true}]}
+];
+/* 版本調整：只改分類設定，不刪任何已輸入的資料 */
+const MIGRATIONS = {
+  'mail-v2': v=>{
+    const c = v.categories.find(x=>x.id==='mail'); if(!c) return;
+    c.fields = c.fields.filter(f=>f.label!=='救援信箱/手機' && f.label!=='兩步驟驗證');
+    c.nameOptions = ['Gmail','Hotmail','Yahoo'];
+    c.hideCommon = ['網址','持有人'];
+  },
+  'bank-v1': v=>{
+    const c = v.categories.find(x=>x.id==='bank'); if(!c) return;
+    c.nameOptions = BANK_OPTIONS.slice();
+  },
+  'stock-v1': v=>{
+    if(v.categories.some(x=>x.id==='stock' || x.name==='證券')) return;
+    const i = v.categories.findIndex(x=>x.id==='bank');
+    v.categories.splice(i>=0 ? i+1 : v.categories.length, 0, JSON.parse(JSON.stringify(STOCK_CAT)));
+  },
+  'bank-v3': v=>{   // 「帳戶/卡號」拆成「帳戶號碼」「卡號」；舊值依格式搬過去（16 位數→卡號，其餘→帳戶號碼）
+    const c = v.categories.find(x=>x.id==='bank'); if(!c) return;
+    const i = c.fields.findIndex(f=>f.label==='帳戶/卡號');
+    const add = [];
+    if(!c.fields.some(f=>f.label==='帳戶號碼')) add.push({label:'帳戶號碼',secret:true});
+    if(!c.fields.some(f=>f.label==='卡號')) add.push({label:'卡號',secret:true});
+    if(i>=0) c.fields.splice(i, 1, ...add); else c.fields.push(...add);
+    v.entries.forEach(e=>{
+      if(e.cat!=='bank' || !e.values || !e.values['帳戶/卡號']) return;
+      const val = e.values['帳戶/卡號'], digits = val.replace(/\D/g,'');
+      const target = digits.length===16 ? '卡號' : '帳戶號碼';
+      if(!e.values[target]){ e.values[target] = val; delete e.values['帳戶/卡號']; }   // 目標欄已有值就保留原欄位，不覆蓋
+    });
+  },
+  'bank-v4': v=>{   // 「帳戶號碼」移到「帳號(使用者代號)」前面
+    const c = v.categories.find(x=>x.id==='bank'); if(!c) return;
+    const i = c.fields.findIndex(f=>f.label==='帳戶號碼'), j = c.fields.findIndex(f=>f.label==='帳號(使用者代號)');
+    if(i<0 || j<0 || i<j) return;
+    const [f] = c.fields.splice(i,1); c.fields.splice(j,0,f);
+  },
+  'wifi-v1': v=>{   // 網路分頁不顯示「網址」「持有人」；已填的值保留為自訂欄位
+    const c = v.categories.find(x=>x.id==='wifi'); if(!c) return;
+    c.hideCommon = Array.from(new Set((c.hideCommon || []).concat(['網址','持有人'])));
+  },
+  'bank-v5': v=>{   // 選單加入合作金庫、華南銀行（附加在後面，不動其他選項）
+    const c = v.categories.find(x=>x.id==='bank'); if(!c) return;
+    c.nameOptions = c.nameOptions || [];
+    ['合作金庫','華南銀行'].forEach(n=>{ if(!c.nameOptions.includes(n)) c.nameOptions.push(n); });
+  },
+  'stock-v2': v=>{   // 證券名稱改成下拉選單；已有的選項保留、缺的補上
+    const c = v.categories.find(x=>x.id==='stock'); if(!c) return;
+    c.nameOptions = c.nameOptions || [];
+    STOCK_OPTIONS.forEach(n=>{ if(!c.nameOptions.includes(n)) c.nameOptions.push(n); });
+  },
+  'stock-v3': v=>{   // 證券分頁不顯示「網址」；已填的值保留為自訂欄位
+    const c = v.categories.find(x=>x.id==='stock'); if(!c) return;
+    c.hideCommon = Array.from(new Set((c.hideCommon || []).concat(['網址'])));
+  },
+  'names-v1': v=>{   // 每個分類的名稱都改成選單：還沒有選項的分類，用目前已有的名稱當選項
+    v.categories.forEach(c=>{
+      if(c.nameOptions) return;
+      const names = [];
+      v.entries.forEach(e=>{ if(e.cat===c.id && e.name && !names.includes(e.name)) names.push(e.name); });
+      c.nameOptions = names;
+    });
+  },
+  'lifepay-v1': v=>{   // 新增「生活支付」分類：欄位參考目前的「金融」，排在金融／證券後面
+    if(v.categories.some(x=>x.id==='lifepay' || x.name==='生活支付')) return;
+    const bank = v.categories.find(x=>x.id==='bank');
+    const tpl = TEMPLATE.find(x=>x.id==='lifepay');
+    const c = JSON.parse(JSON.stringify(tpl));
+    if(bank){ c.fields = JSON.parse(JSON.stringify(bank.fields)); c.hideCommon = (bank.hideCommon || []).slice(); }
+    let i = v.categories.findIndex(x=>x.id==='stock'); if(i<0) i = v.categories.findIndex(x=>x.id==='bank');
+    v.categories.splice(i>=0 ? i+1 : v.categories.length, 0, c);
+  },
+  'bank-photos-v1': v=>{   // 金融分類可以放照片（在「管理分類與欄位」可關閉）
+    const c = v.categories.find(x=>x.id==='bank'); if(c && c.photos===undefined) c.photos = true;
+  },
+  'social-icon-v1': v=>{   // 「社群」分類換成 👥 圖示（只換一次，之後可自行在管理分類修改）
+    v.categories.forEach(c=>{ if(c.name && c.name.includes('社群')) c.icon = '👥'; });
+  },
+  'field-order-fix-v1': v=>{   // 修正：帳號、密碼排在前面（只有「帳戶號碼」可以在帳號前）
+    v.categories.forEach(c=>{
+      const {acct, pw} = fixedFieldsOf(c); if(!acct) return;
+      const lead = c.fields.slice(0, c.fields.indexOf(acct)).filter(f=>f.label==='帳戶號碼');
+      const rest = c.fields.filter(f=>f!==acct && f!==pw && !lead.includes(f));
+      c.fields = lead.concat([acct], pw ? [pw] : [], rest);
+    });
+  },
+  'drama-icon-v1': v=>{   // 「影集」分類換成 🎬 圖示（只換一次，之後可自行在管理分類修改）
+    v.categories.forEach(c=>{ if(c.name && c.name.includes('影集')) c.icon = '🎬'; });
+  },
+  'bank-v2': v=>{
+    const c = v.categories.find(x=>x.id==='bank'); if(!c) return;
+    c.hideCommon = Array.from(new Set((c.hideCommon || []).concat(['網址'])));
+  }
+};
+function migrateVault(v){
+  v.migrations = v.migrations || [];
+  let changed = false;
+  Object.keys(MIGRATIONS).forEach(k=>{ if(!v.migrations.includes(k)){ MIGRATIONS[k](v); v.migrations.push(k); changed = true; } });
+  if(ensureCategories(v)) changed = true;
+  return changed;
+}
+// 每次解鎖都確認內建分類還在（除非是使用者自己刪掉的），避免舊版裝置存檔時把新分類蓋掉
+function ensureCategories(v){
+  const deleted = v.deletedCats || [];
+  let changed = false;
+  if(!deleted.includes('stock') && !v.categories.some(x=>x.id==='stock' || x.name==='證券')){
+    const i = v.categories.findIndex(x=>x.id==='bank');
+    v.categories.splice(i>=0 ? i+1 : v.categories.length, 0, JSON.parse(JSON.stringify(STOCK_CAT))); changed = true;
+  }
+  if(!deleted.includes('lifepay') && !v.categories.some(x=>x.id==='lifepay' || x.name==='生活支付')){
+    const bank = v.categories.find(x=>x.id==='bank');
+    const c = JSON.parse(JSON.stringify(TEMPLATE.find(x=>x.id==='lifepay')));
+    if(bank){ c.fields = JSON.parse(JSON.stringify(bank.fields)); c.hideCommon = (bank.hideCommon || []).slice(); }
+    let i = v.categories.findIndex(x=>x.id==='stock'); if(i<0) i = v.categories.findIndex(x=>x.id==='bank');
+    v.categories.splice(i>=0 ? i+1 : v.categories.length, 0, c); changed = true;
+  }
+  return changed;
+}
+function newVault(withSamples){
+  const now = Date.now();
+  return {
+    version:1,
+    migrations: Object.keys(MIGRATIONS),
+    categories: JSON.parse(JSON.stringify(TEMPLATE)),
+    entries: !withSamples ? [] : [
+      {id:uid(),cat:'wifi',name:'家裡 Wi‑Fi（範例，可刪除）',values:{'網路名稱(SSID)':'MyHome-5G','密碼':'Change-Me-123','備註':'這是範例資料，示範欄位怎麼填。'},updated:now},
+      {id:uid(),cat:'bank',name:'○○銀行（範例，可刪除）',values:{'帳號(使用者代號)':'my-user-id','密碼':'Example#2026','提款密碼':'000000','網址':'https://www.example.com','備註':'網銀與行動 App 可各建一筆。'},updated:now}
+    ]
+  };
+}
+
+/* ---------- 狀態 ---------- */
+let key = null, salt = null, vault = null;
+let curPid = null;            // 目前帳戶 id
+const srcPref = {};           // 每個帳戶：auto | embedded | local
+let curCat = 'all', openId = null, revealed = new Set();
+let dirty = false, idleTimer = null;
+
+/* ---------- 工具 ---------- */
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function $(s){ return document.querySelector(s); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function b64(buf){ let s=''; const b=new Uint8Array(buf); for(let i=0;i<b.length;i++) s+=String.fromCharCode(b[i]); return btoa(s); }
+function unb64(s){ const bin=atob(s); const b=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) b[i]=bin.charCodeAt(i); return b; }
+function toast(msg){ const t=document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),1800); }
+/* ---------- 帳戶儲存（瀏覽器） ---------- */
+function lsRaw(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lsPut(k,v){ try{ localStorage.setItem(k,v); return true; }catch(e){ return false; } }
+function lsRemove(k){ try{ localStorage.removeItem(k); }catch(e){} }
+function localProfiles(){
+  let list = [];
+  try{ list = JSON.parse(lsRaw(LS_PROFILES)||'[]') || []; }catch(e){ list = []; }
+  const old = lsRaw(LS_OLD);                       // 舊版資料自動轉成第一個帳戶
+  if(old && !list.length){ list = [{id:'p-main', name:'我的帳戶', blob:old}]; if(lsPut(LS_PROFILES, JSON.stringify(list))) lsRemove(LS_OLD); }
+  return list;
+}
+function saveLocalProfiles(list){ return lsPut(LS_PROFILES, JSON.stringify(list)); }
+function getLocal(pid){ const p = localProfiles().find(x=>x.id===pid); return p ? p.blob : null; }
+function setLocal(pid, name, blob){
+  const list = localProfiles(); const p = list.find(x=>x.id===pid);
+  if(p){ if(blob!=null) p.blob = blob; if(name) p.name = name; } else list.push({id:pid, name:name||'未命名', blob});
+  return saveLocalProfiles(list);
+}
+function setProfileField(pid, k, v){   // synced：上次跟雲端一致的版本；pending：還沒合併的雲端版本
+  const list = localProfiles(); const p = list.find(x=>x.id===pid); if(!p) return;
+  if(v==null) delete p[k]; else p[k] = v;
+  saveLocalProfiles(list);
+}
+function delLocal(pid){ saveLocalProfiles(localProfiles().filter(x=>x.id!==pid)); }
+
+/* ---------- 加解密 ---------- */
+async function deriveKey(pw, saltBytes, iter){
+  const base = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt:saltBytes, iterations:iter||ITER, hash:'SHA-256'},
+    base, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+}
+async function sealVault(){
+  vault.savedAt = Date.now();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, enc.encode(JSON.stringify(vault)));
+  return JSON.stringify({app:'pwbook', v:1, iter:ITER, salt:b64(salt), iv:b64(iv), ct:b64(ct), savedAt:vault.savedAt});
+}
+async function openBlob(blobStr, pw){
+  const o = JSON.parse(blobStr);
+  const s = unb64(o.salt);
+  const k = await deriveKey(pw, s, o.iter);
+  const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(o.iv)}, k, unb64(o.ct)); // 密碼錯誤會丟出例外
+  return {key:k, salt:s, vault:JSON.parse(dec.decode(pt))};
+}
+async function persist(){
+  const blob = await sealVault();
+  if(!setLocal(curPid, null, blob) && !cloud) toast('⚠️ 瀏覽器無法自動儲存，請用「下載 app 檔」保存');
+  pushCloud(curPid);
+  setDirty(true);
+}
+function setDirty(v){ dirty = v; $('#dirty').classList.toggle('hidden', !v || CLOUD_MODE); }
+
+/* ---------- 讀取帳戶（檔案內嵌 + 瀏覽器儲存） ---------- */
+function embeddedProfiles(){
+  try{
+    const v = JSON.parse(document.getElementById('vault-data').textContent.trim());
+    if(!v) return [];
+    if(v.app==='pwbook') return [{id:'p-main', name:'我的帳戶', blob:JSON.stringify(v)}];   // 舊版單一帳戶
+    return (v.profiles||[]).map(p=>({id:p.id, name:p.name, blob: typeof p.blob==='string' ? p.blob : JSON.stringify(p.blob)}));
+  }catch(e){ return []; }
+}
+function getEmbedded(pid){ const p = embeddedProfiles().find(x=>x.id===pid); return p ? p.blob : null; }
+function blobTime(blob){ try{ return JSON.parse(blob).savedAt||0; }catch(e){ return 0; } }
+function savedTime(blob){ const t = blobTime(blob); return t ? new Date(t).toLocaleString('zh-TW') : '未知時間'; }
+function allProfiles(){
+  const map = new Map();
+  embeddedProfiles().forEach(p=>map.set(p.id, {id:p.id, name:p.name, t:blobTime(p.blob)}));
+  localProfiles().forEach(p=>{ const e = map.get(p.id); const t = blobTime(p.blob);
+    map.set(p.id, {id:p.id, name:p.name || (e && e.name) || '未命名', t:Math.max(t, e ? e.t : 0)}); });
+  return [...map.values()];
+}
+function profileName(pid){ const p = allProfiles().find(x=>x.id===pid); return p ? p.name : '我的帳戶'; }
+function pickBlob(pid){
+  const a = getEmbedded(pid), b = getLocal(pid), pref = srcPref[pid] || 'auto';
+  if(pref==='embedded' && a) return a;
+  if(pref==='local' && b) return b;
+  if(a && b) return blobTime(b) >= blobTime(a) ? b : a;
+  return a || b;
+}
+
+/* ---------- 雲端同步（在 Claude 的 artifact 中開啟時啟用） ----------
+   每個帳戶是 data/users/<你的 id>/pwbook_<帳戶 id> 一份文件，只有你自己讀得到；
+   內容是在裝置上加密後的資料，伺服器上看不到明文。 */
+let lockTouched = false;   // 使用者已在鎖定畫面輸入時，不要自動刷新
+let cloud = null, downloadsApi = null, writeChain = Promise.resolve(), cloudLoaded = false;
+let cloudState = CLOUD_MODE ? 'connecting' : 'none', cloudMsg = '';
+const CLOUD_TEXT = {none:'', connecting:'☁️ 連線中…', ok:'☁️ 已同步', syncing:'☁️ 同步中…', error:'⚠️ 尚未同步', off:'⚠️ 無法同步'};
+function sleep(ms){ return new Promise(r=>setTimeout(r, ms)); }
+function setCloudState(st, msg){
+  cloudState = st; cloudMsg = msg || '';
+  const el = $('#cloud'), txt = CLOUD_TEXT[st] || '';
+  el.innerHTML = txt ? `${esc(txt.split(' ')[0])}<span class="ctext"> ${esc(txt.split(' ').slice(1).join(' '))}</span>` : '';
+  el.title = txt + (cloudMsg ? '：' + cloudMsg : ''); el.classList.toggle('hidden', !txt);
+  const lc = $('#lockCloud');
+  lc.textContent = st==='none' ? '' : (CLOUD_TEXT[st] + (cloudMsg ? '：' + cloudMsg : ''));
+  lc.classList.toggle('hidden', st==='none');
+}
+/* ---------- GitHub 版：Firebase Firestore（寫入一律用交易：離線時會失敗再重試，不會卡住；有衝突時先合併） ---------- */
+function fbDocRef(db, d){
+  return {
+    get: ()=>d.get(),
+    set: body=>db.runTransaction(async t=>{ t.set(d, body); }),
+    delete: ()=>db.runTransaction(async t=>{ t.delete(d); }),
+    casSet: (expected, body)=>db.runTransaction(async t=>{
+      const sn = await t.get(d); const cd = sn.exists ? sn.data() : null;
+      if(cd && !cd.deleted && cd.blob && expected !== undefined && cd.blob !== expected) return {ok:false, current:cd};
+      t.set(d, body); return {ok:true};
+    })
+  };
+}
+function fbCol(db, path){
+  const c = db.collection(path);
+  return {
+    doc: id=>fbDocRef(db, c.doc(id)),
+    onSnapshot: (next, err)=>c.onSnapshot({includeMetadataChanges:true}, next, err),
+    where: (f, op, v)=>({ get: ()=>c.where(f, op, v).get() })
+  };
+}
+function subscribeCloud(timer){
+  cloud.col.onSnapshot(snap=>{
+    if(!snap.metadata.fromCache){ clearTimeout(timer); cloudLoaded = true; }
+    applyCloud(snap.docs.filter(d=>d.exists && d.id.indexOf('pwbook_')===0).map(d=>d.data()), snap.metadata.fromCache);
+  }, err=>{ clearTimeout(timer); setCloudState('error', '同步中斷，請重新開啟頁面（' + ((err && err.code) || '未知') + '）'); });
+}
+async function initCloud(){
+  if(FB_MODE){
+    if(!fbUser) return;
+    $('#lockNote').innerHTML = '資料在你的裝置上以 AES‑256 加密後，同步到你的雲端帳號，<br>只有輸入主密碼才能解開。主密碼忘記就無法復原。';
+    setCloudState('connecting');
+    const timer = setTimeout(()=>{ if(!cloudLoaded) setCloudState('error', '暫時連不上，變更會先存在這台裝置'); }, 10000);
+    const base = 'kexue/' + fbUser.uid;
+    cloud = {col: fbCol(fbDb, base + '/vaults'), imgCol: fbCol(fbDb, base + '/imgs')};
+    setTimeout(flushImages, 3000);
+    subscribeCloud(timer);
+    return;
+  }
+  if(!IN_CLAUDE) return;
+  $('#lockNote').innerHTML = '資料在你的裝置上以 AES‑256 加密後，同步到你的 Claude 帳號，<br>只有輸入主密碼才能解開。主密碼忘記就無法復原。';
+  setCloudState('connecting');
+  const timer = setTimeout(()=>{ if(!cloudLoaded) setCloudState('error', '暫時連不上，變更會先存在這台裝置'); }, 10000);
+  try{
+    const [db, user, dl] = await Promise.all([claude.use('db'), claude.use('user'), claude.use('downloads')]);
+    downloadsApi = dl;
+    const id = (db && user) ? await user.id() : null;
+    if(!db || !id){ clearTimeout(timer); setCloudState('off', '請登入 Claude 後再開啟，才能同步'); return; }
+    cloud = {col: db.collection('data/users/' + id), imgCol: null};
+    try{ cloud.imgCol = db.doc('data/users/' + id + '/pwimgs').collection('items'); }catch(e){}   // 照片區有問題也不影響密碼同步
+    setTimeout(flushImages, 3000);
+    subscribeCloud(timer);
+  }catch(e){ clearTimeout(timer); setCloudState('off', '這個環境無法同步'); }
+}
+/* ---------- 逐筆合併 ----------
+   以「上次同步時的版本」為基準做三方合併：兩台裝置各自新增、修改、刪除的資料都會保留，
+   只有同一筆資料兩邊都改時，才以最後修改的為準。 */
+const J = x=>JSON.stringify(x === undefined ? null : x);
+function merge3List(base, mine, theirs){          // 字串陣列（例如名稱選項）
+  base = base || []; mine = mine || []; theirs = theirs || [];
+  const out = [];
+  theirs.concat(mine).forEach(x=>{
+    if(out.includes(x)) return;
+    const inM = mine.includes(x), inT = theirs.includes(x), inB = base.includes(x);
+    if((inM && inT) || !inB) out.push(x);          // 兩邊都有，或是某一邊新增的
+  });
+  return out;
+}
+function mergeById(base, mine, theirs, pickBoth){
+  const bm = new Map((base||[]).map(x=>[x.id, x])), mm = new Map((mine||[]).map(x=>[x.id, x])), tm = new Map((theirs||[]).map(x=>[x.id, x]));
+  const ids = [];
+  (theirs||[]).concat(mine||[]).forEach(x=>{ if(x && !ids.includes(x.id)) ids.push(x.id); });
+  const out = [];
+  ids.forEach(id=>{
+    const B = bm.get(id), M = mm.get(id), T = tm.get(id);
+    const mChanged = J(M)!==J(B), tChanged = J(T)!==J(B);
+    let r = null;
+    if(M && T) r = !mChanged ? T : (!tChanged ? M : pickBoth(M, T, B));
+    else if(M) r = (B && !mChanged) ? null : M;      // 對方刪除且我沒改 → 刪；我新增或我改過 → 留
+    else if(T) r = (B && !tChanged) ? null : T;      // 我刪除且對方沒改 → 刪；對方新增或改過 → 留
+    if(r) out.push(r);
+  });
+  return out;
+}
+function mergeVaults(base, mine, theirs){
+  base = base || {entries:[], categories:[]};
+  const merged = Object.assign({}, theirs, mine);
+  // 刪除紀錄：只有真的被按「刪除」的資料才會在合併時移除；只是某一版缺少的資料一律保留
+  const tomb = Object.assign({}, theirs.deletedEntries || {});
+  Object.entries(mine.deletedEntries || {}).forEach(([id, t])=>{ tomb[id] = Math.max(tomb[id] || 0, t); });
+  const bE = new Map((base.entries||[]).map(x=>[x.id, x])), mE = new Map((mine.entries||[]).map(x=>[x.id, x])), tE = new Map((theirs.entries||[]).map(x=>[x.id, x]));
+  const eIds = [];
+  (theirs.entries||[]).concat(mine.entries||[]).forEach(x=>{ if(x && !eIds.includes(x.id)) eIds.push(x.id); });
+  merged.entries = [];
+  eIds.forEach(id=>{
+    const B = bE.get(id), M = mE.get(id), T = tE.get(id);
+    if(tomb[id] && !(M && (M.updated||0) > tomb[id]) && !(T && (T.updated||0) > tomb[id])) return;   // 已刪除，且之後沒有人再修改
+    if(M && T){
+      const mC = J(M)!==J(B), tC = J(T)!==J(B);
+      merged.entries.push(!mC ? T : (!tC ? M : ((M.updated||0) >= (T.updated||0) ? M : T)));
+    } else merged.entries.push(M || T);
+  });
+  merged.deletedEntries = tomb;
+  merged.categories = mergeById(base.categories, mine.categories, theirs.categories, (M,T,B)=>{
+    const r = JSON.parse(J(M));
+    r.nameOptions = merge3List(B && B.nameOptions, M.nameOptions, T.nameOptions);
+    return r;
+  });
+  merged.deletedCats = Array.from(new Set((mine.deletedCats||[]).concat(theirs.deletedCats||[])));
+  merged.migrations = Array.from(new Set((mine.migrations||[]).concat(theirs.migrations||[])));
+  return merged;
+}
+const sameContent = (a, b)=> J(Object.assign({}, a, {savedAt:0})) === J(Object.assign({}, b, {savedAt:0}));
+async function decryptWithKey(blob, k){
+  const o = JSON.parse(blob);
+  const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(o.iv)}, k, unb64(o.ct));
+  return JSON.parse(dec.decode(pt));
+}
+function blobSalt(blob){ try{ return JSON.parse(blob).salt; }catch(e){ return null; } }
+
+const DEVICE_ID = 'dev-' + uid();
+function pushCloud(pid, tombstone){
+  if(!cloud) return Promise.resolve();
+  writeChain = writeChain.then(async ()=>{
+    const ref = cloud.col.doc('pwbook_' + pid);
+    let busy = 0;
+    setCloudState('syncing');
+    for(let attempt=0; attempt<3; attempt++){
+      try{
+        // 短暫佔用這份資料（約 1.5 秒），避免兩台裝置同一瞬間寫入（平台支援時）
+        if(typeof ref.acquire === 'function'){
+          const lease = await ref.acquire({holder: DEVICE_ID, ttlMs: 1500});
+          if(lease && lease.acquired === false && busy < 8){ busy++; attempt--; await sleep(400 + Math.random()*500); continue; }
+        }
+        let body;
+        if(tombstone){ body = {pid, deleted:true, savedAt:Date.now()}; }
+        else{
+          const p = localProfiles().find(x=>x.id===pid); if(!p || !p.blob) return;
+          if(p.blob === p.synced) return;                               // 已經是雲端的版本
+          if(typeof ref.casSet === 'function'){                          // 資料庫支援交易：比對與寫入一次完成
+            const b = {pid, name:p.name, blob:p.blob, savedAt:blobTime(p.blob)};
+            const r = await ref.casSet(p.synced, b);
+            if(!r.ok){ handleRemoteDoc(r.current); return; }
+            setProfileField(pid, 'synced', b.blob); setCloudState('ok'); return;
+          }
+          // 每次上傳前（包含重試）都先確認雲端有沒有被其他裝置更新；有的話先合併，絕不直接覆蓋
+          const cur = await ref.get();
+          const cd = cur.exists ? cur.data() : null;
+          if(cd && !cd.deleted && cd.blob && p.synced !== undefined && cd.blob !== p.synced){ handleRemoteDoc(cd); return; }
+          body = {pid, name:p.name, blob:p.blob, savedAt:blobTime(p.blob)};
+        }
+        setCloudState('syncing');
+        await ref.set(body);
+        if(!tombstone) setProfileField(pid, 'synced', body.blob);
+        setCloudState('ok'); return;
+      }catch(e){
+        if(e && e.code==='unavailable' && attempt<2){ await sleep(600 + Math.random()*900); continue; }
+        setCloudState('error', e && e.code==='quota_exceeded' ? '雲端空間已滿' : '變更已存在這台裝置，恢復連線後會自動同步');
+        return;
+      }
+    }
+    setCloudState('error', '變更已存在這台裝置，恢復連線後會自動同步');
+  });
+  return writeChain;
+}
+function retryPendingPushes(){   // 恢復連線後，把還沒上傳的變更補上傳
+  if(!cloud) return;
+  localProfiles().forEach(p=>{ if(p.blob && p.blob !== p.synced && !p.pending) pushCloud(p.id); });
+  flushImages();
+}
+setInterval(()=>{ if(cloud && cloudState==='error') retryPendingPushes(); }, 20000);
+window.addEventListener('online', ()=>setTimeout(retryPendingPushes, 1500));
+let mergeChain = Promise.resolve();
+function handleRemoteDoc(d){ applyCloud([d], false, true); }
+function applyCloud(docs, fromCache, partial){
+  const local = new Map(localProfiles().map(p=>[p.id, p]));
+  const seen = new Set();
+  let currentGone = false, listChanged = false;
+  docs.forEach(d=>{
+    if(!d || !d.pid) return;
+    seen.add(d.pid);
+    const l = local.get(d.pid);
+    if(d.deleted){
+      if(l && (d.savedAt||0) >= blobTime(l.blob)){ delLocal(d.pid); listChanged = true; if(d.pid===curPid && key) currentGone = true; }
+      return;
+    }
+    if(!l){ setLocal(d.pid, d.name, d.blob); setProfileField(d.pid, 'synced', d.blob); listChanged = true; return; }
+    if(d.blob === l.blob){
+      if(l.synced !== d.blob) setProfileField(d.pid, 'synced', d.blob);
+      if(l.name !== d.name){ setLocal(d.pid, d.name, null); listChanged = true; }
+      return;
+    }
+    const remoteNew = d.blob !== l.synced, localNew = l.blob !== l.synced;
+    if(d.pid===curPid && key){
+      if(remoteNew){ mergeChain = mergeChain.then(()=>mergeRemote(d)); }
+      else if(localNew && !fromCache) pushCloud(d.pid);
+      return;
+    }
+    if(remoteNew && !localNew){ setLocal(d.pid, localNew ? null : d.name, d.blob); setProfileField(d.pid, 'synced', d.blob); listChanged = true; }
+    else if(!remoteNew && localNew){ if(!fromCache) pushCloud(d.pid); }
+    else { setProfileField(d.pid, 'pending', d.blob); }                 // 兩邊都改過、目前沒解鎖：下次解鎖時合併
+  });
+  if(!fromCache && !partial){
+    localProfiles().forEach(p=>{ if(!seen.has(p.id) && p.blob) pushCloud(p.id); });   // 只存在這台裝置的帳戶 → 上傳
+    if(cloudState==='connecting' || cloudState==='error') setCloudState('ok');
+  }
+  if(currentGone){ toast('這個帳戶已在其他裝置刪除'); curPid = null; showLock(); return; }
+  if(listChanged && key) $('#acctLabel').textContent = profileName(curPid);
+  if(listChanged && !key && !$('#lock').classList.contains('hidden') && !lockTouched){
+    if(curPid===NEW_ACCT) curPid = null;
+    showLock();
+  }
+}
+// 目前開著的帳戶收到其他裝置的變更：逐筆合併
+async function mergeRemote(d){
+  if(!key || d.pid!==curPid) { setProfileField(d.pid, 'pending', d.blob); return; }
+  if(blobSalt(d.blob) !== b64(salt)){
+    setProfileField(d.pid, 'pending', d.blob);
+    toast('主密碼已在其他裝置變更，請用新的主密碼解鎖'); showLock(curPid); return;
+  }
+  try{
+    const theirs = await decryptWithKey(d.blob, key);
+    const p = localProfiles().find(x=>x.id===curPid);
+    let base = null;
+    if(p && p.synced && blobSalt(p.synced)===b64(salt)){ try{ base = await decryptWithKey(p.synced, key); }catch(e){} }
+    const merged = mergeVaults(base, vault, theirs);
+    migrateVault(merged);
+    setProfileField(curPid, 'synced', d.blob);
+    if(d.name && p && p.blob === p.synced) setLocal(curPid, d.name, null);
+    const changed = !sameContent(merged, vault);
+    if(sameContent(merged, theirs)){ vault = theirs; setLocal(curPid, null, d.blob); }
+    else { vault = merged; await persist(); }
+    $('#acctLabel').textContent = profileName(curPid);
+    if(changed){ render(); toast('已同步其他裝置的變更'); }
+  }catch(e){ showLock(curPid); }
+}
+
+/* ---------- 照片：每張照片用自己的隨機金鑰加密，金鑰存在加密的資料裡 ----------
+   照片本體存在這台裝置（IndexedDB）與雲端的另一個位置，不會讓密碼資料變大。 */
+const IMG_MAX_BYTES = 170 * 1024, MAX_PHOTOS = 8;
+let idbP = null;
+function idb(){
+  if(!idbP) idbP = new Promise(res=>{
+    try{
+      const r = indexedDB.open(IDB_NAME, 1);
+      r.onupgradeneeded = ()=>{ const st = r.result.createObjectStore('img', {keyPath:'id'}); st.createIndex('pid', 'pid'); };
+      r.onsuccess = ()=>res(r.result); r.onerror = ()=>res(null); r.onblocked = ()=>res(null);
+    }catch(e){ res(null); }
+  });
+  return idbP;
+}
+async function idbOp(mode, fn){
+  const db = await idb(); if(!db) return null;
+  return new Promise(res=>{
+    try{
+      const tx = db.transaction('img', mode), req = fn(tx.objectStore('img'));
+      tx.oncomplete = ()=>res(req ? req.result : null); tx.onerror = ()=>res(null); tx.onabort = ()=>res(null);
+    }catch(e){ res(null); }
+  });
+}
+const imgPut = rec=>idbOp('readwrite', st=>st.put(rec));
+const imgGet = id=>idbOp('readonly', st=>st.get(id));
+const imgDel = id=>idbOp('readwrite', st=>st.delete(id));
+const imgAll = ()=>idbOp('readonly', st=>st.getAll());
+async function compressImage(file){
+  const url = URL.createObjectURL(file);
+  const img = await new Promise((res, rej)=>{ const i = new Image(); i.onload = ()=>res(i); i.onerror = rej; i.src = url; });
+  URL.revokeObjectURL(url);
+  let maxDim = 1600, q = 0.82;
+  for(let n=0; n<10; n++){
+    const sc = Math.min(1, maxDim / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width*sc)); c.height = Math.max(1, Math.round(img.height*sc));
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise(r=>c.toBlob(r, 'image/jpeg', q));
+    if(blob && blob.size <= IMG_MAX_BYTES) return {bytes:new Uint8Array(await blob.arrayBuffer()), w:c.width, h:c.height, blob};
+    if(q > 0.55) q -= 0.1; else maxDim = Math.round(maxDim * 0.8);
+  }
+  throw new Error('too-big');
+}
+async function encryptImage(bytes){
+  const raw = crypto.getRandomValues(new Uint8Array(32));
+  const k = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, k, bytes);
+  return {k:b64(raw), iv:b64(iv), data:b64(ct)};
+}
+async function decryptImage(rec, kB64){
+  const k = await crypto.subtle.importKey('raw', unb64(kB64), 'AES-GCM', false, ['decrypt']);
+  const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(rec.iv)}, k, unb64(rec.data));
+  return new Blob([pt], {type:'image/jpeg'});
+}
+async function storeImage(pid, rec){
+  await imgPut({id:rec.id, pid, iv:rec.iv, data:rec.data, up:false});
+  await uploadImage(rec.id);
+}
+async function uploadImage(id){
+  if(!cloud || !cloud.imgCol) return;
+  const r = await imgGet(id); if(!r || r.up) return;
+  try{ await cloud.imgCol.doc(id).set({pid:r.pid, iv:r.iv, data:r.data}); r.up = true; await imgPut(r); }
+  catch(e){ setCloudState('error', '照片會在下次連線時上傳'); }
+}
+async function flushImages(){
+  if(!cloud || !cloud.imgCol) return;
+  const all = await imgAll() || [];
+  for(const r of all){ if(!r.up) await uploadImage(r.id); }
+}
+async function removeImage(id){
+  await imgDel(id);
+  if(imgCache.has(id)){ URL.revokeObjectURL(imgCache.get(id)); imgCache.delete(id); }
+  if(cloud && cloud.imgCol){ try{ await cloud.imgCol.doc(id).delete(); }catch(e){} }
+}
+const imgCache = new Map();   // 照片 id → 解密後的暫時網址（鎖定時清除）
+async function imageURL(ph){
+  if(imgCache.has(ph.id)) return imgCache.get(ph.id);
+  let rec = await imgGet(ph.id);
+  if(!rec && cloud && cloud.imgCol){
+    try{ const sn = await cloud.imgCol.doc(ph.id).get(); if(sn.exists){ const d = sn.data(); rec = {id:ph.id, pid:d.pid, iv:d.iv, data:d.data, up:true}; await imgPut(rec); } }catch(e){}
+  }
+  if(!rec) return null;
+  try{ const u = URL.createObjectURL(await decryptImage(rec, ph.k)); imgCache.set(ph.id, u); return u; }catch(e){ return null; }
+}
+function clearImageCache(){ imgCache.forEach(u=>URL.revokeObjectURL(u)); imgCache.clear(); }
+async function hydratePhotos(root){
+  const els = (root || document).querySelectorAll('[data-ph-load]');
+  for(const el of els){
+    const e = vault && vault.entries.find(x=>x.id===el.dataset.eid);
+    const ph = e && (e.photos||[]).find(x=>x.id===el.dataset.phLoad);
+    if(!ph){ el.textContent = '（已刪除）'; continue; }
+    const u = await imageURL(ph);
+    if(!el.isConnected) continue;
+    if(u){ el.innerHTML = `<img src="${u}" alt="照片">${el.dataset.rm ? `<span class="x" data-phrm="${esc(ph.id)}">✕</span>` : ''}`; }
+    else el.textContent = '無法載入';
+  }
+}
+function showViewer(url){
+  const v = document.createElement('div'); v.className = 'viewer';
+  v.innerHTML = `<img src="${url}" alt="照片"><button title="關閉">✕ 關閉</button>`;
+  v.onclick = ()=>v.remove();
+  document.body.appendChild(v);
+}
+async function collectImages(pid, refs){   // 備份用：收集這個帳戶的所有照片（這台裝置 + 雲端）
+  const out = new Map();
+  (await imgAll() || []).forEach(r=>{ if(r.pid===pid) out.set(r.id, {id:r.id, iv:r.iv, data:r.data}); });
+  if(cloud && cloud.imgCol){
+    try{ const q = await cloud.imgCol.where('pid', '==', pid).get(); q.docs.forEach(d=>{ const x = d.data(); if(!out.has(d.id)) out.set(d.id, {id:d.id, iv:x.iv, data:x.data}); }); }catch(e){}
+    for(const id of (refs || [])){
+      if(out.has(id)) continue;
+      try{ const sn = await cloud.imgCol.doc(id).get(); if(sn.exists){ const x = sn.data(); out.set(id, {id, iv:x.iv, data:x.data}); } }catch(e){}
+    }
+  }
+  return [...out.values()];
+}
+async function seedEmbeddedImages(){   // 離線版 app 檔內含的照片 → 放進這台裝置
+  try{
+    const v = JSON.parse(document.getElementById('vault-data').textContent.trim());
+    for(const p of ((v && v.profiles) || [])) for(const r of (p.images || [])){
+      if(!await imgGet(r.id)) await imgPut({id:r.id, pid:p.id, iv:r.iv, data:r.data, up:false});
+    }
+  }catch(e){}
+}
+
+/* ---------- 匯入（備份 .json 或 app 檔 .html）：一律新增帳戶，不覆蓋現有資料 ---------- */
+function parseImport(text, fileName){
+  const items = [];
+  try{
+    if(/^\s*</.test(text)){
+      const m = text.match(/<script id="vault-data" type="application\/json">([\s\S]*?)<\/script>/);
+      const v = m ? JSON.parse(m[1]) : null;
+      if(v && v.app==='pwbook') items.push({id:'p-main', name:'我的帳戶', blob:JSON.stringify(v)});
+      else if(v && v.profiles) v.profiles.forEach(p=>items.push({id:p.id, name:p.name, blob: typeof p.blob==='string' ? p.blob : JSON.stringify(p.blob), images:p.images || []}));
+    }else{
+      const o = JSON.parse(text);
+      if(o.app==='pwbook'){
+        const n = fileName.replace(/\.json$/i,'').replace(/^(?:密碼本|科學符號)備份_?/,'').replace(/_?\d{8}_\d{4}$/,'');
+        const images = o.images || []; delete o.images;
+        items.push({id:null, name:n || '匯入的帳戶', blob:JSON.stringify(o), images});
+      }
+    }
+  }catch(e){}
+  return items.filter(it=>{ try{ const o = JSON.parse(it.blob); return o && o.app==='pwbook' && o.ct; }catch(e){ return false; } });
+}
+async function importFile(file){
+  const text = await file.text();
+  const items = parseImport(text, file.name || '');
+  if(!items.length){
+    toast(/^\s*</.test(text) ? '這個 app 檔沒有內含資料：請先在原本的裝置按「下載 app 檔」' : '這不是有效的備份檔');
+    return;
+  }
+  const existing = localProfiles(), names = new Set(allProfiles().map(p=>p.name));
+  const plan = [];
+  items.forEach(it=>{
+    const same = existing.find(p=>p.id===it.id);
+    if(same && same.blob===it.blob) return;                                   // 完全相同，略過
+    const already = existing.find(p=>p.blob===it.blob);
+    if(already) return;
+    let name = it.name || '匯入的帳戶';
+    if(names.has(name)) { let n = name + '（匯入）', i = 2; while(names.has(n)) n = `${name}（匯入${i++}）`; name = n; }
+    names.add(name);
+    const id = (it.id && !existing.some(p=>p.id===it.id) && !allProfiles().some(p=>p.id===it.id)) ? it.id : 'p-' + uid();
+    plan.push({id, name, blob:it.blob, images:it.images || []});
+  });
+  if(!plan.length){ toast('這些資料已經存在了'); return; }
+  if(!await confirmBox(`將新增 ${plan.length} 個帳戶：${plan.map(p=>'「'+p.name+'」').join('、')}。現有帳戶不會被更動。解鎖時請使用匯出當時的主密碼。`, '匯入')) return;
+  for(const p of plan){
+    setLocal(p.id, p.name, p.blob); pushCloud(p.id);
+    for(const r of p.images){ if(!await imgGet(r.id)) await storeImage(p.id, r); }
+  }
+  toast(`已匯入 ${plan.length} 個帳戶`);
+  showLock(plan[0].id);
+}
+$('#lockImport').onclick = e=>{ e.preventDefault(); $('#lockFile').click(); };
+$('#lockFile').onchange = async e=>{ const f = e.target.files[0]; e.target.value = ''; if(f) await importFile(f); };
+
+/* ---------- 鎖定畫面 ---------- */
+const NEW_ACCT = '__new__';
+function showLock(pid){
+  key = null; vault = null; openId = null; revealed.clear(); curCat = 'all'; clearImageCache();
+  $('#search').value = '';
+  $('#app').classList.add('hidden'); $('#lock').classList.remove('hidden');
+  closeModal();
+  const profiles = allProfiles();
+  if(pid===undefined) pid = curPid || lsRaw(LS_LAST);
+  if(pid!==NEW_ACCT && !profiles.some(p=>p.id===pid)) pid = profiles.length ? profiles[0].id : NEW_ACCT;
+  curPid = pid;
+  const sel = $('#acctSel');
+  sel.innerHTML = profiles.map(p=>`<option value="${esc(p.id)}" ${p.id===pid?'selected':''}>👤 ${esc(p.name)}</option>`).join('')
+    + `<option value="${NEW_ACCT}" ${pid===NEW_ACCT?'selected':''}>＋ 新增帳戶…</option>`;
+  sel.classList.toggle('hidden', !profiles.length);
+  const creating = pid===NEW_ACCT;
+  $('#acctName').classList.toggle('hidden', !creating);
+  $('#acctName').value = creating && !profiles.length ? '我的帳戶' : '';
+  $('#pw2').classList.toggle('hidden', !creating);
+  $('#lockHint').textContent = creating
+    ? (profiles.length ? '建立新帳戶：取個名字並設定它自己的主密碼' : '第一次使用：請設定一組主密碼（建議 12 字以上）')
+    : `輸入「${profileName(pid)}」的主密碼解鎖`;
+  $('#lockBtn').textContent = creating ? '建立' : '解鎖';
+  $('#pw1').value = ''; $('#pw2').value = ''; $('#lockErr').textContent = ''; lockTouched = false;
+  // 這個帳戶在檔案內和瀏覽器裡的資料不同時，讓使用者選
+  const sw = $('#srcSwitch');
+  const a = creating ? null : getEmbedded(pid), b = creating ? null : getLocal(pid);
+  if(a && b && a !== b){
+    const usingA = pickBlob(pid) === a;
+    sw.innerHTML = `目前使用：<b>${usingA?'這個檔案內的資料':'瀏覽器裡儲存的資料'}</b>（${savedTime(usingA?a:b)}）<br>
+      <a href="#" id="srcToggle">改用${usingA?'瀏覽器裡儲存的資料':'這個檔案內的資料'}（${savedTime(usingA?b:a)}）</a>`;
+    sw.classList.remove('hidden');
+    $('#srcToggle').onclick = ev=>{ ev.preventDefault(); srcPref[pid] = usingA ? 'local' : 'embedded'; showLock(pid); };
+  }else sw.classList.add('hidden');
+  setTimeout(()=>{ const el = creating && profiles.length ? $('#acctName') : $('#pw1'); if(el) el.focus(); }, 50);
+}
+$('#acctSel').addEventListener('change', ()=>showLock($('#acctSel').value));
+['#pw1','#pw2','#acctName'].forEach(sel=>$(sel).addEventListener('input', ()=>{ lockTouched = true; }));
+$('#lockForm').addEventListener('submit', async e=>{
+  e.preventDefault();
+  const pw = $('#pw1').value, err = $('#lockErr'), btn = $('#lockBtn');
+  err.textContent = '';
+  if(!window.crypto || !crypto.subtle){ err.textContent = '這個瀏覽器不支援加密功能，請改用 Chrome / Edge / Safari。'; return; }
+  btn.disabled = true;
+  try{
+    if(curPid===NEW_ACCT){
+      const name = $('#acctName').value.trim();
+      if(!name){ err.textContent = '請輸入帳戶名稱'; return; }
+      if(allProfiles().some(p=>p.name===name)){ err.textContent = '已有同名帳戶'; return; }
+      if(pw.length < 8){ err.textContent = '主密碼至少 8 個字'; return; }
+      if(pw !== $('#pw2').value){ err.textContent = '兩次輸入不一致'; return; }
+      const first = !allProfiles().length;
+      curPid = 'p-' + uid();
+      salt = crypto.getRandomValues(new Uint8Array(16));
+      key = await deriveKey(pw, salt);
+      vault = newVault(first);
+      setLocal(curPid, name, null);
+      await persist();
+    }else{
+      const blob = pickBlob(curPid);
+      const prof = localProfiles().find(x=>x.id===curPid) || {};
+      const pend = prof.pending;
+      let r = null, usedPending = false;
+      try{ r = await openBlob(blob, pw); }catch(ex){}
+      if(!r && pend){
+        // 主密碼已在其他裝置改過：用新主密碼打開雲端版本；這台裝置未同步的變更另存成一個帳戶，不會遺失
+        try{
+          const r2 = await openBlob(pend, pw);
+          if(prof.blob && prof.blob !== prof.synced){
+            const keep = 'p-' + uid();
+            setLocal(keep, profileName(curPid) + '（舊主密碼・未同步的資料）', prof.blob);
+            toast('這台裝置有用舊主密碼存的變更，已另存成一個帳戶');
+          }
+          setLocal(curPid, null, pend); setProfileField(curPid, 'synced', pend); setProfileField(curPid, 'pending', null);
+          key = r2.key; salt = r2.salt; vault = r2.vault;
+          r = r2; usedPending = true;
+        }catch(ex){}
+      }
+      if(!r){ err.textContent = '主密碼錯誤'; return; }
+      if(!key){ key = r.key; salt = r.salt; vault = r.vault; }
+      if(!usedPending && blob !== getLocal(curPid)) setLocal(curPid, profileName(curPid), blob);
+      let changed = false;
+      if(pend && !usedPending && pend !== blob){
+        // 有還沒合併的雲端版本：逐筆合併
+        try{
+          const t = await openBlob(pend, pw);
+          let base = null;
+          if(prof.synced){ try{ base = (await openBlob(prof.synced, pw)).vault; }catch(e){} }
+          vault = mergeVaults(base, vault, t.vault);
+          key = t.key; salt = t.salt;                     // 之後用雲端版本的加密設定
+          setProfileField(curPid, 'synced', pend); setProfileField(curPid, 'pending', null);
+          changed = true;
+        }catch(ex){ key = null; vault = null; err.textContent = '這個帳戶的主密碼已在其他裝置變更，請輸入新的主密碼'; return; }
+      }
+      if(migrateVault(vault)) changed = true;
+      if(changed) await persist();
+    }
+    lsPut(LS_LAST, curPid);
+    $('#acctLabel').textContent = profileName(curPid);
+    $('#lock').classList.add('hidden'); $('#app').classList.remove('hidden');
+    $('#pw1').value = ''; $('#pw2').value = '';
+    render(); bumpIdle();
+    if(vault.mustChangePw) changePw(true);
+  }finally{ btn.disabled = false; }
+});
+$('#acctBtn').onclick = ()=>showAccounts();
+$('#navMore').onclick = ()=>{ const w = $('#navwrap'); w.classList.toggle('open'); $('#navMore').textContent = w.classList.contains('open') ? '收合' : '⋯'; };
+$('#cloud').onclick = ()=>toast($('#cloud').title || '');
+
+/* ---------- 自動鎖定 ---------- */
+function bumpIdle(){ clearTimeout(idleTimer); if(key) idleTimer = setTimeout(()=>showLock(curPid), IDLE_MS); }
+['click','keydown','touchstart','scroll'].forEach(ev=>document.addEventListener(ev, bumpIdle, {passive:true, capture:true}));
+$('#lockNow').onclick = ()=>showLock(curPid);
+
+/* ---------- 畫面 ---------- */
+function catOf(id){ return vault.categories.find(c=>c.id===id) || {id, name:'未分類', icon:'📁', fields:[{label:'帳號'},{label:'密碼',secret:true}]}; }
+function fieldsOf(cat){
+  const own = cat.fields.map(f=>f.label), hide = cat.hideCommon || [];
+  return cat.fields.concat(COMMON.filter(f=>!own.includes(f.label) && !hide.includes(f.label)));
+}
+function firstPlain(entry){ const c = catOf(entry.cat); for(const f of fieldsOf(c)){ if(!f.secret && f.label!=='備註' && entry.values[f.label]) return entry.values[f.label]; } return ''; }
+
+function render(){ renderNav(); renderList(); }
+function renderNav(){
+  const counts = {}; vault.entries.forEach(e=>counts[e.cat]=(counts[e.cat]||0)+1);
+  let h = `<button data-cat="all" class="${curCat==='all'?'on':''}"><span>📋 全部</span><span class="count">${vault.entries.length}</span></button>`;
+  vault.categories.forEach(c=>{
+    h += `<button data-cat="${esc(c.id)}" class="${curCat===c.id?'on':''}"><span>${esc(c.icon)} ${esc(c.name)}</span><span class="count">${counts[c.id]||0}</span></button>`;
+  });
+  h += `<button data-cat="${NEW_CAT}" style="color:var(--accent)"><span>＋ 新增分類</span><span></span></button>`;
+  $('#nav').innerHTML = h;
+  $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    if(b.dataset.cat===NEW_CAT){ newCategoryDialog(); return; }
+    curCat=b.dataset.cat; openId=null;
+    $('#navwrap').classList.remove('open'); $('#navMore').textContent = '⋯';
+    render();
+  });
+  const on = $('#nav button.on'); if(on && on.scrollIntoView) try{ on.scrollIntoView({block:'nearest', inline:'nearest'}); }catch(e){}
+}
+function renderList(){
+  const q = $('#search').value.trim().toLowerCase();
+  const list = $('#list');
+  const counts = {}; vault.entries.forEach(e=>{ counts[e.cat] = (counts[e.cat]||0) + 1; });
+  // 首頁：分類方格（沒有搜尋時）
+  if(curCat==='all' && !q){
+    const known = new Set(vault.categories.map(c=>c.id));
+    const orphan = vault.entries.filter(e=>!known.has(e.cat)).length;
+    list.innerHTML = `<div class="grid">${vault.categories.map(c=>`<button class="tile" data-act="opencat" data-cat="${esc(c.id)}">
+        <span class="te">${esc(c.icon)}</span><span class="tn">${esc(c.name)}</span><span class="tc">${counts[c.id]||0}</span></button>`).join('')}
+      ${orphan ? `<button class="tile" data-act="opencat" data-cat="__orphan__"><span class="te">📁</span><span class="tn">未分類</span><span class="tc">${orphan}</span></button>` : ''}
+      <button class="tile add" data-act="newcat"><span class="te">＋</span><span class="tn">新增分類</span></button></div>`;
+    return;
+  }
+  const known = new Set(vault.categories.map(c=>c.id));
+  let items = vault.entries.filter(e=> curCat==='all' || e.cat===curCat || (curCat==='__orphan__' && !known.has(e.cat)));
+  if(q) items = items.filter(e=>{
+    const c = catOf(e.cat);
+    const hay = [e.name, c.name].concat(fieldsOf(c).filter(f=>!f.secret).map(f=>e.values[f.label]||'')).join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+  const catOrder = new Map(vault.categories.map((c,i)=>[c.id, i]));
+  const co = id=>catOrder.has(id) ? catOrder.get(id) : 9999;
+  items.sort((a,b)=> curCat==='all' ? (co(a.cat)-co(b.cat) || a.name.localeCompare(b.name,'zh-Hant')) : a.name.localeCompare(b.name,'zh-Hant'));
+  const groupCount = {}; items.forEach(e=>{ groupCount[e.cat] = (groupCount[e.cat]||0) + 1; });
+  const cc = vault.categories.find(c=>c.id===curCat);
+  const bar = curCat==='all'
+    ? `<div class="topbar"><button class="back" data-act="home">‹ 分類</button><span class="ttl">搜尋結果</span></div>`
+    : `<div class="topbar"><button class="back" data-act="home">‹ 分類</button>
+         <span class="ttl">${cc ? esc(cc.icon) + ' ' + esc(cc.name) : '未分類'}</span>
+         ${cc ? `<button class="del" data-act="catdel">刪除分類</button>` : ''}</div>`;
+  if(!items.length){
+    list.innerHTML = bar + `<div class="empty">${q?'找不到符合的項目':'這個分類還沒有資料<br>按右下角「＋」新增'}</div>`; return;
+  }
+  setTimeout(()=>hydratePhotos($('#list')), 0);
+  let html = bar, openRows = false;
+  items.forEach((e, idx)=>{
+    const newGroup = idx===0 || (curCat==='all' && items[idx-1].cat!==e.cat);
+    if(newGroup){
+      if(openRows) html += `</div>`;
+      if(curCat==='all'){ const gc = catOf(e.cat); html += `<div class="sec">${esc(gc.icon)} ${esc(gc.name)} <span class="n">${groupCount[e.cat]}</span></div>`; }
+      html += `<div class="rows">`; openRows = true;
+    }
+    const c = catOf(e.cat), open = openId===e.id;
+    const owner = e.values['持有人'] ? `<span class="tag">${esc(e.values['持有人'])}</span>` : '';
+    let det = '';
+    if(open){
+      const fieldRow = f=>{
+        const v = e.values[f.label], rk = e.id+'|'+f.label, show = !f.secret || revealed.has(rk);
+        const isUrl = f.label==='網址' && /^https?:\/\//i.test(v);
+        const valHtml = isUrl ? `<a href="${esc(v)}" target="_blank" rel="noopener noreferrer">${esc(v)}</a>` : (show ? esc(v) : '••••••••');
+        return `<div class="row"><div class="lbl">${esc(f.label)}</div><div class="val ${f.secret?'':'plain'}">${valHtml}</div>
+          ${f.secret?`<button data-act="reveal" data-k="${esc(rk)}">${show?'隱藏':'顯示'}</button>`:''}
+          <button data-act="copy" data-id="${esc(e.id)}" data-f="${esc(f.label)}">複製</button></div>`;
+      };
+      const rows = fieldsOf(c).filter(f=>f.label!=='備註' && e.values[f.label]).map(fieldRow).join('');
+      const extra = Object.keys(e.values).filter(k=>k!=='備註' && e.values[k] && !fieldsOf(c).some(f=>f.label===k)).map(k=>{
+        const rk = e.id+'|'+k, show = revealed.has(rk);
+        return `<div class="row"><div class="lbl">${esc(k)}</div><div class="val">${show?esc(e.values[k]):'••••••••'}</div>
+          <button data-act="reveal" data-k="${esc(rk)}">${show?'隱藏':'顯示'}</button>
+          <button data-act="copy" data-id="${esc(e.id)}" data-f="${esc(k)}">複製</button></div>`;
+      }).join('');
+      const noteField = fieldsOf(c).find(f=>f.label==='備註') || {label:'備註', multiline:true};
+      const noteRow = e.values['備註'] ? fieldRow(noteField) : '';   // 備註一律放最後
+      const emptyMsg = (!rows && !extra && !noteRow && !(e.photos||[]).length) ? '<div class="row"><div class="val plain" style="color:var(--muted)">尚未填寫任何欄位</div></div>' : '';
+      det = `<div class="detail">${rows}${extra}${noteRow}${emptyMsg}
+        ${(e.photos||[]).length ? `<div class="phs">${e.photos.map(ph=>`<button class="ph" data-act="photo" data-eid="${esc(e.id)}" data-ph-load="${esc(ph.id)}">載入中…</button>`).join('')}</div>` : ''}
+        <div style="color:var(--muted);font-size:12px;margin-top:8px">最後更新：${new Date(e.updated).toLocaleString('zh-TW')}</div>
+        <div class="actions"><button class="danger" data-act="del" data-id="${esc(e.id)}">刪除</button>
+        <button data-act="edit" data-id="${esc(e.id)}">編輯</button></div></div>`;
+    }
+    const sub = firstPlain(e) || (e.values['備註'] ? e.values['備註'].split('\n')[0] : '');
+    html += `<div class="card"><div class="head" data-act="toggle" data-id="${esc(e.id)}">
+      <div class="meta"><div class="name">${esc(e.name)}${owner}</div>${sub && sub!==e.name ? `<div class="sub">${esc(sub)}</div>` : ''}</div>
+      <div class="chev ${open?'open':''}">›</div></div>${det}</div>`;
+  });
+  if(openRows) html += `</div>`;
+  list.innerHTML = html;
+}
+$('#list').addEventListener('click', async ev=>{
+  const t = ev.target.closest('[data-act]'); if(!t) return;
+  const act = t.dataset.act;
+  if(act==='catdel'){ deleteCategory(curCat); return; }
+  if(act==='opencat'){ curCat = t.dataset.cat; openId = null; $('#search').value = ''; render(); $('main').scrollTop = 0; return; }
+  if(act==='newcat'){ newCategoryDialog(); return; }
+  if(act==='home'){ curCat = 'all'; openId = null; $('#search').value = ''; render(); $('main').scrollTop = 0; return; }
+  if(act==='qcopy'){
+    const e = vault.entries.find(x=>x.id===t.dataset.id); const v = e && e.values[t.dataset.f];
+    if(v) await copyText(v, t.dataset.f==='密碼' ? '密碼' : '帳號');
+    return;
+  }
+  if(act==='photo'){
+    const e = vault.entries.find(x=>x.id===t.dataset.eid), ph = e && (e.photos||[]).find(x=>x.id===t.dataset.phLoad);
+    const u = ph && await imageURL(ph); if(u) showViewer(u); return;
+  }
+  if(act==='toggle'){ openId = openId===t.dataset.id ? null : t.dataset.id; renderList(); }
+  else if(act==='reveal'){ const k=t.dataset.k; revealed.has(k)?revealed.delete(k):revealed.add(k); renderList(); }
+  else if(act==='copy'){ const e=vault.entries.find(x=>x.id===t.dataset.id); copyText(e.values[t.dataset.f]); }
+  else if(act==='edit'){ editEntry(vault.entries.find(x=>x.id===t.dataset.id)); }
+  else if(act==='del'){
+    const e = vault.entries.find(x=>x.id===t.dataset.id);
+    if(await confirmBox(`確定刪除「${e.name}」？`, '刪除')){ vault.entries = vault.entries.filter(x=>x!==e);
+      vault.deletedEntries = vault.deletedEntries || {}; vault.deletedEntries[e.id] = Date.now(); (e.photos||[]).forEach(ph=>removeImage(ph.id)); openId=null; await persist(); render(); toast('已刪除'); }
+  }
+});
+$('#search').addEventListener('input', renderList);
+$('#addBtn').onclick = ()=>editEntry(null);
+
+// 頁面內的確認視窗（不使用瀏覽器 confirm，避免被某些環境封鎖）
+function confirmBox(msg, okText){
+  return new Promise(res=>{
+    const box = document.createElement('div'); box.className = 'mask'; box.style.zIndex = 15;
+    box.innerHTML = `<div class="modal" style="max-width:380px"><div class="mbody" style="padding-top:18px;line-height:1.6">${esc(msg)}</div>
+      <div class="mfoot"><button data-r="0">取消</button><button class="primary" data-r="1">${esc(okText||'確定')}</button></div></div>`;
+    document.body.appendChild(box);
+    box.addEventListener('click', e=>{ const b = e.target.closest('[data-r]'); if(b || e.target===box){ box.remove(); res(!!(b && b.dataset.r==='1')); } });
+  });
+}
+
+async function copyText(v, label){
+  try{ await navigator.clipboard.writeText(v); }
+  catch(e){ const ta=document.createElement('textarea'); ta.value=v; document.body.appendChild(ta); ta.select(); try{document.execCommand('copy');}catch(_){} ta.remove(); }
+  toast(`已複製${label||''}（30 秒後嘗試清除剪貼簿）`);
+  setTimeout(()=>{ try{ navigator.clipboard.writeText(''); }catch(e){} }, 30000);
+}
+
+/* ---------- 對話框 ---------- */
+function openModal(title, bodyHtml, footHtml){
+  $('#modalRoot').innerHTML = `<div class="mask"><div class="modal"><h2>${esc(title)}</h2><div class="mbody">${bodyHtml}</div><div class="mfoot">${footHtml}</div></div></div>`;
+  const m = $('#modalRoot .mask');
+  m.addEventListener('click', e=>{ if(e.target===m) closeModal(); });
+  return m;
+}
+function closeModal(){ $('#modalRoot').innerHTML = ''; }
+
+function genPassword(len){
+  const sets = ['ABCDEFGHJKLMNPQRSTUVWXYZ','abcdefghijkmnpqrstuvwxyz','23456789','!@#$%^&*-_=+?'];
+  const all = sets.join(''); const r = crypto.getRandomValues(new Uint32Array(len));
+  let p = sets.map((s,i)=>s[r[i]%s.length]);
+  for(let i=sets.length;i<len;i++) p.push(all[r[i]%all.length]);
+  const r2 = crypto.getRandomValues(new Uint32Array(p.length));
+  for(let i=p.length-1;i>0;i--){ const j=r2[i]%(i+1); [p[i],p[j]]=[p[j],p[i]]; }
+  return p.join('');
+}
+
+/* ---------- 圖片辨識帳號（OCR，於瀏覽器內執行，圖片不會上傳） ---------- */
+const OCR_LIB = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+const OCR_TARGETS = ['帳戶號碼','帳戶/卡號','帳號(使用者代號)','帳號'];
+let ocrLibPromise = null;
+function loadOcrLib(){
+  if(window.Tesseract) return Promise.resolve();
+  if(!ocrLibPromise) ocrLibPromise = new Promise((res, rej)=>{
+    const sc = document.createElement('script'); sc.src = OCR_LIB; sc.async = true;
+    sc.onload = ()=>res(); sc.onerror = ()=>{ ocrLibPromise = null; sc.remove(); rej(new Error('load')); };
+    document.head.appendChild(sc);
+  });
+  return ocrLibPromise;
+}
+// 放大、轉灰階、拉高對比，提升數字辨識率
+function prepImage(file){
+  return new Promise((res, rej)=>{
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = ()=>{
+      const scale = Math.min(2.5, Math.max(1, 1800 / Math.max(img.width, img.height)));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width*scale); c.height = Math.round(img.height*scale);
+      const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
+      const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
+      for(let i=0;i<a.length;i+=4){ let y = 0.299*a[i]+0.587*a[i+1]+0.114*a[i+2]; y = Math.max(0, Math.min(255, (y-128)*1.4+128)); a[i]=a[i+1]=a[i+2]=y; }
+      g.putImageData(d, 0, 0); URL.revokeObjectURL(url); res(c);
+    };
+    img.onerror = ()=>{ URL.revokeObjectURL(url); rej(new Error('img')); };
+    img.src = url;
+  });
+}
+// 從辨識文字中找出可能的帳號／卡號（8～19 位數字，可含 - 或空格）
+function findAccountNumbers(text){
+  const fixed = text.replace(/[Oo](?=\d)|(?<=\d)[Oo]/g,'0').replace(/(?<=\d)[Il|](?=\d)/g,'1').replace(/[–—]/g,'-');
+  const out = [], seen = new Set();
+  (fixed.match(/\d[\d \-]{6,30}\d/g) || []).forEach(raw=>{
+    raw.split(/ {2,}/).forEach(part=>{
+      const digits = part.replace(/\D/g,'');
+      if(digits.length < 8 || digits.length > 19 || seen.has(digits)) return;
+      seen.add(digits);
+      out.push({digits, shown: part.trim().replace(/ ?- ?/g,'-').replace(/ +/g,' ')});
+    });
+  });
+  return out.sort((x,y)=>y.digits.length - x.digits.length);
+}
+function ocrPanelHtml(){
+  return `<div class="ocr"><button type="button" id="ocrBtn">📷 從圖片辨識帳號</button>
+    <input type="file" id="ocrFile" accept="image/*" class="hidden">
+    <div class="st" id="ocrSt">拍攝或選擇存摺封面、金融卡、網銀截圖，自動找出帳號。辨識在你的瀏覽器裡進行，圖片不會上傳也不會被保存。</div>
+    <div class="cands" id="ocrCands"></div><div id="ocrRaw"></div></div>`;
+}
+function bindOcrPanel(fieldLabel){
+  const st = $('#ocrSt'), cands = $('#ocrCands'), raw = $('#ocrRaw'), btn = $('#ocrBtn');
+  btn.onclick = ()=>$('#ocrFile').click();
+  $('#ocrFile').onchange = async e=>{
+    const file = e.target.files[0]; e.target.value = ''; if(!file) return;
+    cands.innerHTML = ''; raw.innerHTML = ''; btn.disabled = true;
+    let worker = null;
+    try{
+      st.textContent = '載入辨識元件中…（第一次使用需要網路，約 10MB，之後會快一些）';
+      await loadOcrLib();
+      const canvas = await prepImage(file);
+      worker = await Tesseract.createWorker('eng', 1, { logger: m=>{
+        if(m.status==='recognizing text') st.textContent = `辨識中… ${Math.round(m.progress*100)}%`;
+        else if(/load|initializ/i.test(m.status)) st.textContent = '準備辨識元件中…';
+      }});
+      await worker.setParameters({ tessedit_pageseg_mode: '11' });  // 稀疏文字，適合卡片／存摺
+      const { data } = await worker.recognize(canvas);
+      const list = findAccountNumbers(data.text);
+      if(!list.length){
+        st.textContent = '沒有找到像帳號的數字串。可以試試：拍近一點、避免反光、只框住帳號那一區。';
+      }else{
+        const hasCard = !!document.querySelector('#modalRoot [data-f="卡號"]');
+        st.textContent = `找到 ${list.length} 組可能的號碼，點一下填入${hasCard ? '（16 位數填入「卡號」，其他填入「' + fieldLabel + '」）' : '「' + fieldLabel + '」'}：`;
+        cands.innerHTML = list.map((c,i)=>`<button type="button" data-ci="${i}">${esc(c.shown)}</button>`).join('');
+        cands.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+          const pick = list[+b.dataset.ci];
+          const target = (pick.digits.length===16 && hasCard) ? '卡號' : fieldLabel;
+          const inp = document.querySelector(`#modalRoot [data-f="${CSS.escape(target)}"]`);
+          if(inp){ inp.value = pick.shown; inp.type = 'text'; inp.focus(); }
+          b.classList.add('primary');
+          st.textContent = `已填入「${target}」，請再核對一次數字是否正確。可以再點其他號碼填入另一欄。`;
+        });
+      }
+      raw.innerHTML = `<details><summary>查看辨識出的全部文字</summary><pre>${esc(data.text.trim() || '（無）')}</pre></details>`;
+    }catch(err){
+      st.textContent = err && err.message==='load'
+        ? (IN_CLAUDE ? '在 Claude 網頁版裡無法載入辨識元件，請改用電腦上的離線版檔案辨識，再把帳號填進來。' : '無法載入辨識元件：請確認有連上網路後再試一次。')
+        : '辨識失敗，請換一張較清楚的圖片再試。';
+    }finally{
+      if(worker) worker.terminate().catch(()=>{});
+      btn.disabled = false;
+    }
+  };
+}
+
+const ADD_OPT = '__add_option__', NEW_CAT = '__new_category__';
+function nameField(c, draft){
+  const opts = c.nameOptions || [];
+  const pending = draft._pendingName || '';
+  if(!draft.name && opts.length && !pending) draft.name = opts[0];
+  const list = (!draft.name || opts.includes(draft.name)) ? opts.slice() : opts.concat([draft.name]);   // 舊名稱保留為選項，避免被改掉
+  const adding = !list.length || !!pending;
+  return `<div class="field"><label>名稱 *</label>
+    <select id="fName">${list.map(o=>`<option ${o===draft.name?'selected':''}>${esc(o)}</option>`).join('')}
+      <option value="${ADD_OPT}" ${adding?'selected':''}>＋ 新增選項…</option></select>
+    <div class="inline ${adding?'':'hidden'}" id="fNameNewRow" style="margin-top:6px">
+      <input id="fNameNew" maxlength="40" placeholder="輸入新的名稱" value="${esc(pending)}"><button type="button" id="fNameAdd">加入選單</button></div></div>`;
+}
+/* 欄位：名稱、帳號、密碼、備註是固定的；其他欄位（含網址、持有人）都可以在「管理分類與欄位」調整 */
+const ACCT_LABELS = ['帳號', '帳號(使用者代號)', '網路名稱(SSID)'];
+const OPTIONAL_COMMON = ['網址', '持有人'];
+function fixedFieldsOf(c){
+  const acct = c.fields.find(f=>ACCT_LABELS.includes(f.label));
+  const pw = c.fields.find(f=>f.label==='密碼');
+  return {acct, pw};
+}
+function otherFieldsText(c){
+  const {acct, pw} = fixedFieldsOf(c);
+  const hide = c.hideCommon || [];
+  const own = c.fields.filter(f=>f!==acct && f!==pw && f.label!=='備註').map(f=>(f.secret?'*':'') + f.label);
+  return own.concat(OPTIONAL_COMMON.filter(l=>!hide.includes(l) && !c.fields.some(f=>f.label===l))).join('、');
+}
+function parseOtherFields(text){
+  const fixed = new Set(ACCT_LABELS.concat(['密碼', '備註', '名稱']));
+  const seen = new Set(), fields = [], common = [];
+  (text || '').split(/[、,，]/).map(x=>x.trim()).filter(Boolean).forEach(tok=>{
+    const secret = tok[0]==='*', label = (secret ? tok.slice(1) : tok).trim();
+    if(!label || fixed.has(label) || seen.has(label)) return;
+    seen.add(label);
+    if(OPTIONAL_COMMON.includes(label)) common.push(label); else fields.push(secret ? {label, secret:true} : {label});
+  });
+  return {fields, hideCommon: OPTIONAL_COMMON.filter(l=>!common.includes(l))};
+}
+function applyOtherFields(c, text){   // 固定欄位維持原本的位置與名稱，其他欄位照使用者填的順序
+  const {acct, pw} = fixedFieldsOf(c);
+  const fixedA = acct || {label:'帳號'}, fixedP = pw || {label:'密碼', secret:true};
+  const parsed = parseOtherFields(text);
+  const out = parsed.fields.map(f=>{   // 已存在的欄位保留原本設定（例如多行輸入），只更新是否遮蔽
+    const old = c.fields.find(x=>x.label===f.label);
+    if(!old) return f;
+    const keep = Object.assign({}, old);
+    if(f.secret) keep.secret = true; else delete keep.secret;
+    return keep;
+  });
+  // 固定欄位放在「原本排在它前面、而且還保留著」的欄位後面；前面的欄位被刪掉，就往前補位
+  const placeAfterKept = (fixed, origIdx)=>{
+    const before = origIdx >= 0 ? c.fields.slice(0, origIdx).map(f=>f.label) : [];
+    let pos = 0;
+    out.forEach((f, i)=>{ if(before.includes(f.label)) pos = i + 1; });
+    out.splice(pos, 0, fixed);
+  };
+  placeAfterKept(fixedA, acct ? c.fields.indexOf(acct) : -1);
+  placeAfterKept(fixedP, pw ? c.fields.indexOf(pw) : c.fields.length);
+  if(!pw){ out.splice(out.indexOf(fixedP), 1); out.splice(out.indexOf(fixedA) + 1, 0, fixedP); }
+  c.fields = out;
+  c.hideCommon = parsed.hideCommon;
+}
+function makeCategory(name, icon, otherText){
+  const c = {id:'c-' + uid(), name, icon: icon || '📁', fields:[{label:'帳號'},{label:'密碼',secret:true}], nameOptions:[]};
+  applyOtherFields(c, otherText===undefined ? OPTIONAL_COMMON.join('、') : otherText);
+  return c;
+}
+function deleteCategory(id){
+  const c = vault.categories.find(x=>x.id===id); if(!c) return;
+  if(vault.categories.length<=1){ toast('至少要保留一個分類'); return; }
+  const n = vault.entries.filter(e=>e.cat===id).length;
+  const others = vault.categories.filter(x=>x.id!==id);
+  openModal(`刪除分類「${c.name}」`, n
+    ? `<p style="margin-top:0;line-height:1.6">這個分類裡有 <b>${n}</b> 筆資料。資料不會被刪除，會先移到你選的分類，再刪除「${esc(c.name)}」。</p>
+       <div class="field"><label>把資料移到</label><select id="dcTo">${others.map(x=>`<option value="${esc(x.id)}">${esc(x.icon)} ${esc(x.name)}</option>`).join('')}</select></div>
+       <p style="color:var(--muted);font-size:12px;margin:0">移過去後，原本的欄位內容都會保留；新分類沒有的欄位會顯示成「自訂」欄位。</p>`
+    : `<p style="margin-top:0;line-height:1.6">「${esc(c.name)}」裡沒有資料，確定要刪除這個分類嗎？</p>`,
+    `<button id="dcCancel">取消</button><button class="primary" id="dcOk" style="background:var(--danger);border-color:var(--danger)">刪除分類</button>`);
+  $('#dcCancel').onclick = closeModal;
+  $('#dcOk').onclick = async ()=>{
+    if(n){
+      const to = $('#dcTo').value, dest = vault.categories.find(x=>x.id===to);
+      vault.entries.forEach(e=>{
+        if(e.cat!==id) return;
+        e.cat = to;
+        if(dest && e.name){ dest.nameOptions = dest.nameOptions || []; if(!dest.nameOptions.includes(e.name)) dest.nameOptions.push(e.name); }
+      });
+      curCat = to;
+    }else curCat = 'all';
+    vault.categories = vault.categories.filter(x=>x.id!==id);
+    vault.deletedCats = Array.from(new Set((vault.deletedCats || []).concat([id])));
+    openId = null; closeModal(); await persist(); render(); toast(`已刪除分類「${c.name}」`);
+  };
+}
+function newCategoryDialog(){
+  openModal('新增分類', `
+    <div class="field"><label>分類名稱 *</label><input id="ncName" maxlength="20" placeholder="例如：保險、醫療、政府網站"></div>
+    <div class="field"><label>圖示</label><input id="ncIcon" value="📁" maxlength="4" style="width:80px;text-align:center"></div>
+    <div class="field"><label>固定欄位</label><div style="font-size:13px;color:var(--muted)">名稱、帳號、密碼、備註</div></div>
+    <div class="field"><label>其他欄位（選填，用「、」分隔，前面加 * 表示要遮蔽的密碼欄位）</label><input id="ncFields" value="網址、持有人" placeholder="例如：網址、持有人、*交易密碼"></div>
+    <p style="color:var(--muted);font-size:12px;margin:0">之後可在「☰ 選單 → 管理分類與欄位」調整。</p>
+    <div class="err" id="ncErr"></div>`,
+    `<button id="ncCancel">取消</button><button class="primary" id="ncOk">新增</button>`);
+  $('#ncCancel').onclick = closeModal;
+  $('#ncOk').onclick = async ()=>{
+    const n = $('#ncName').value.trim();
+    if(!n){ $('#ncErr').textContent = '請輸入分類名稱'; return; }
+    if(vault.categories.some(x=>x.name===n)){ $('#ncErr').textContent = '已有同名分類'; return; }
+    const c = makeCategory(n, $('#ncIcon').value.trim(), $('#ncFields').value);
+    vault.categories.push(c); curCat = c.id; openId = null;
+    closeModal(); await persist(); render(); toast(`已新增分類：${n}`);
+  };
+  setTimeout(()=>{ const el = $('#ncName'); if(el) el.focus(); }, 30);
+}
+function editEntry(entry){
+  const isNew = !entry;
+  const draft = entry ? JSON.parse(JSON.stringify(entry)) : {id:uid(), cat: curCat==='all' ? vault.categories[0].id : curCat, name:'', values:{}, updated:Date.now()};
+  const newPhotos = new Map();     // 這次新增、還沒儲存的照片：id → {rec, url}
+  const removedPhotos = new Set(); // 這次移除的既有照片
+  const photoSection = c=> !c.photos ? '' : `<div class="field"><label>照片（存摺封面、卡片正反面等，加密保存，最多 ${MAX_PHOTOS} 張）</label>
+      <div class="phs" id="ePhs">${(draft.photos||[]).map(ph=> newPhotos.has(ph.id)
+        ? `<div class="ph"><img src="${newPhotos.get(ph.id).url}" alt="照片"><span class="x" data-phrm="${esc(ph.id)}">✕</span></div>`
+        : `<div class="ph" data-ph-load="${esc(ph.id)}" data-eid="${esc(draft.id)}" data-rm="1">載入中…</div>`).join('')}</div>
+      <button type="button" id="ePhAdd">📷 新增照片</button>
+      <input type="file" id="ePhFile" accept="image/*" multiple class="hidden">
+      <div class="st" id="ePhSt" style="font-size:12px;color:var(--muted);margin-top:4px"></div></div>`;
+  const draw = ()=>{
+    const c = catOf(draft.cat);
+    const opts = vault.categories.map(x=>`<option value="${esc(x.id)}" ${x.id===draft.cat?'selected':''}>${esc(x.icon)} ${esc(x.name)}</option>`).join('')
+      + `<option value="${NEW_CAT}">＋ 新增分類…</option>`;
+    const known = fieldsOf(c);
+    // 金融類（或有帳號／卡號欄位的分類）才顯示圖片辨識
+    const ocrField = c.id==='bank' || c.fields.some(f=>f.label==='帳戶號碼' || f.label==='帳戶/卡號')
+      ? OCR_TARGETS.find(t=>known.some(f=>f.label===t)) : null;
+    const extras = Object.keys(draft.values).filter(k=>!known.some(f=>f.label===k));
+    const ordered = known.concat(extras.filter(k=>k!=='備註').map(k=>({label:k,secret:true,custom:true})));
+    const noteIdx = ordered.findIndex(f=>f.label==='備註');
+    const noteF = noteIdx>=0 ? ordered.splice(noteIdx, 1)[0] : {label:'備註', multiline:true};
+    ordered.push(noteF);                                         // 備註一律放在最後（新增自訂欄位的上面）
+    const fieldHtml = ordered.map((f,i)=>{
+      const v = esc(draft.values[f.label]||'');
+      const input = f.multiline
+        ? `<textarea rows="3" data-f="${esc(f.label)}">${v}</textarea>`
+        : `<input data-f="${esc(f.label)}" value="${v}" type="${f.secret?'password':'text'}" autocomplete="off" spellcheck="false" ${f.hint?`placeholder="${esc(f.hint)}"`:''}>`;
+      const btns = f.secret && !f.multiline ? `<button type="button" data-eye="${i}">👁</button><button type="button" data-gen="${i}">產生</button>` : '';
+      const rm = f.custom ? `<button type="button" data-rm="${esc(f.label)}">✕</button>` : '';
+      return `<div class="field"><label>${esc(f.label)}${f.custom?'（自訂）':''}</label><div class="inline" data-i="${i}">${input}${btns}${rm}</div></div>`;
+    }).join('');
+    openModal(isNew?'新增項目':'編輯項目',
+      `<div class="field"><label>分類</label><select id="fCat">${opts}</select>
+         <div class="inline hidden" id="fCatNewRow" style="margin-top:6px">
+           <input id="fCatNew" maxlength="20" placeholder="新分類名稱，例如：保險"><button type="button" id="fCatAdd">新增分類</button></div></div>
+       ${nameField(c, draft)}
+       ${ocrField ? ocrPanelHtml() : ''}
+       ${photoSection(c)}
+       ${fieldHtml}
+       <div class="field"><label>新增自訂欄位（例如：安全提問、信用卡末四碼）</label>
+         <div class="inline"><input id="newField" placeholder="欄位名稱"><button type="button" id="addField">加入</button></div></div>`,
+      `<button id="mCancel">取消</button><button class="primary" id="mSave">儲存</button>`);
+    const collect = ()=>{
+      const nv = $('#fName').value; draft.name = nv===ADD_OPT ? '' : nv.trim();
+      draft._pendingName = nv===ADD_OPT ? (($('#fNameNew') || {}).value || '') : '';   // 打到一半的新名稱，重畫畫面時保留
+      document.querySelectorAll('#modalRoot [data-f]').forEach(el=>{ const v=el.value; if(v) draft.values[el.dataset.f]=v; else delete draft.values[el.dataset.f]; });
+    };
+    if(ocrField) bindOcrPanel(ocrField);
+    const switchCat = id=>{
+      const prev = catOf(draft.cat);
+      if(prev.nameOptions && prev.nameOptions.includes(draft.name)) draft.name = '';   // 換分類時，選單帶出的名稱不要沿用
+      draft.cat = id; draw();
+    };
+    $('#fCat').onchange = ()=>{
+      if($('#fCat').value===NEW_CAT){ $('#fCatNewRow').classList.remove('hidden'); $('#fCatNew').focus(); return; }
+      collect(); switchCat($('#fCat').value);
+    };
+    const addCat = async ()=>{
+      const n = $('#fCatNew').value.trim();
+      if(!n){ $('#fCatNew').focus(); return; }
+      collect();
+      let c = vault.categories.find(x=>x.name===n);
+      if(!c){ c = makeCategory(n); vault.categories.push(c); await persist(); toast(`已新增分類：${n}`); }
+      switchCat(c.id);
+    };
+    $('#fCatAdd').onclick = addCat;
+    $('#fCatNew').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); addCat(); } });
+    // 名稱選單：新增選項
+    $('#fName').onchange = ()=>{
+      const adding = $('#fName').value===ADD_OPT;
+      $('#fNameNewRow').classList.toggle('hidden', !adding);
+      if(adding) $('#fNameNew').focus();
+    };
+    const addNameOption = async (silent)=>{
+      const n = $('#fNameNew').value.trim();
+      if(!n){ $('#fNameNew').focus(); return false; }
+      const cat = vault.categories.find(x=>x.id===draft.cat);
+      if(cat){ cat.nameOptions = cat.nameOptions || []; if(!cat.nameOptions.includes(n)) cat.nameOptions.push(n); }
+      if(silent) return n;
+      collect(); draft.name = n; draft._pendingName = ''; await persist(); draw(); toast(`已加入選單：${n}`);
+      return n;
+    };
+    $('#fNameAdd').onclick = ()=>addNameOption(false);
+    $('#fNameNew').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); addNameOption(false); } });
+    document.querySelectorAll('#modalRoot [data-eye]').forEach(b=>b.onclick=()=>{ const inp=b.parentNode.querySelector('input'); inp.type = inp.type==='password'?'text':'password'; });
+    document.querySelectorAll('#modalRoot [data-gen]').forEach(b=>b.onclick=()=>{ const inp=b.parentNode.querySelector('input'); inp.value=genPassword(16); inp.type='text'; });
+    document.querySelectorAll('#modalRoot [data-rm]').forEach(b=>b.onclick=()=>{ collect(); delete draft.values[b.dataset.rm]; draw(); });
+    $('#addField').onclick = ()=>{ const n = $('#newField').value.trim(); collect(); if(n){ draft.values[n] = draft.values[n] || ' '; draw(); } };
+    if(c.photos){
+      // 既有照片的預覽（從加密儲存解開）
+      const tmpVaultEntry = {id:draft.id, photos:draft.photos||[]};
+      document.querySelectorAll('#ePhs [data-ph-load]').forEach(async el=>{
+        const ph = tmpVaultEntry.photos.find(x=>x.id===el.dataset.phLoad);
+        const u = ph && await imageURL(ph);
+        if(el.isConnected) el.innerHTML = u ? `<img src="${u}" alt="照片"><span class="x" data-phrm="${esc(ph.id)}">✕</span>` : '無法載入';
+      });
+      $('#ePhs').addEventListener('click', ev=>{
+        const x = ev.target.closest('[data-phrm]'); if(!x) return;
+        const id = x.dataset.phrm; collect();
+        draft.photos = (draft.photos||[]).filter(p=>p.id!==id);
+        if(newPhotos.has(id)){ URL.revokeObjectURL(newPhotos.get(id).url); newPhotos.delete(id); } else removedPhotos.add(id);
+        draw();
+      });
+      $('#ePhAdd').onclick = ()=>$('#ePhFile').click();
+      $('#ePhFile').onchange = async ev=>{
+        const files = [...ev.target.files]; ev.target.value = ''; if(!files.length) return;
+        const st = $('#ePhSt');
+        for(const f of files){
+          if((draft.photos||[]).length >= MAX_PHOTOS){ toast(`每筆最多 ${MAX_PHOTOS} 張照片`); break; }
+          if(st) st.textContent = '處理照片中…';
+          try{
+            const img = await compressImage(f);
+            const enc = await encryptImage(img.bytes);
+            const id = 'img' + uid();
+            newPhotos.set(id, {rec:{id, iv:enc.iv, data:enc.data}, url:URL.createObjectURL(img.blob)});
+            collect();
+            draft.photos = (draft.photos||[]).concat([{id, k:enc.k, w:img.w, h:img.h}]);
+          }catch(e){ toast('這張照片無法處理，請換一張'); }
+        }
+        draw();
+      };
+    }
+    $('#mCancel').onclick = ()=>{ newPhotos.forEach(x=>URL.revokeObjectURL(x.url)); closeModal(); };
+    $('#mSave').onclick = async ()=>{
+      collect();
+      if(!draft.name && $('#fName').value===ADD_OPT && $('#fNameNew').value.trim()) draft.name = await addNameOption(true);   // 輸入了新名稱但還沒按「加入選單」
+      if(!draft.name){ toast('請選擇或新增名稱'); ($('#fName').value===ADD_OPT ? $('#fNameNew') : $('#fName')).focus(); return; }
+      delete draft._pendingName;
+      Object.keys(draft.values).forEach(k=>{ if(!draft.values[k].trim()) delete draft.values[k]; });
+      draft.updated = Date.now();
+      if(newPhotos.size){
+        $('#mSave').disabled = true; $('#mSave').textContent = '儲存照片中…';
+        for(const [id, x] of newPhotos){ if((draft.photos||[]).some(p=>p.id===id)){ await storeImage(curPid, x.rec); imgCache.set(id, x.url); } }
+      }
+      if(draft.photos && !draft.photos.length) delete draft.photos;
+      if(isNew) vault.entries.push(draft); else vault.entries[vault.entries.findIndex(x=>x.id===draft.id)] = draft;
+      removedPhotos.forEach(id=>removeImage(id));
+      if(curCat==='all' || curCat!==draft.cat){ curCat = draft.cat; $('#search').value = ''; }   // 存好後直接顯示這筆所在的分類
+      openId = draft.id; closeModal(); await persist(); render(); toast('已儲存');
+    };
+    if(isNew) setTimeout(()=>{ const el = $('#fName'); if(el) el.focus(); }, 30);
+  };
+  draw();
+}
+
+/* ---------- 選單 ---------- */
+$('#menuBtn').onclick = ()=>{
+  openModal('選單', `<div class="menu-list">
+    <div style="display:flex;gap:8px;margin-bottom:8px;align-items:stretch">
+      <button id="mAcct2" style="flex:1 1 auto;width:auto;min-width:0;margin:0;text-align:left">👤 ${esc(profileName(curPid))}<small>切換或新增帳戶</small></button>
+      <button id="mLock" style="flex:0 0 auto;width:auto;margin:0;white-space:nowrap">🔒 鎖定</button></div>
+    <p style="font-size:12px;color:var(--muted);margin:0 0 10px">${CLOUD_MODE ? esc(($('#cloud').title || CLOUD_TEXT[cloudState] || '')) : (dirty ? '● 有新變更，記得「下載 app 檔」更新其他裝置的副本' : '離線版：資料存在這台裝置')}</p>
+    <button id="mDownload">💾 下載 app 檔（含加密資料）<small>${CLOUD_MODE ? '離線備份：產生一個含所有帳戶的「科學符號.html」，沒網路也能打開。' : '產生一個新的「科學符號.html」，把它傳到手機或其他電腦，就能用同一個主密碼開啟。'}</small></button>
+    <button id="mBackup">📦 匯出加密備份 (.json)<small>只有目前這個帳戶的資料，適合存檔備份。</small></button>
+    <button id="mImport">📥 匯入備份檔或 app 檔<small>匯入的資料會新增為獨立帳戶，不會覆蓋現有資料。</small></button>
+    ${FB_MODE && fbUser ? `<button id="mLogout">🚪 登出雲端帳號<small>${esc(fbUser.email || '')}</small></button>` : ''}
+    <button id="mBatch">📋 批次新增（貼上文字）<small>一次貼上多組「帳號（備註）＋密碼」，自動拆成多筆資料。</small></button>
+    <button id="mRename">✏️ 重新命名這個帳戶</button>
+    <button id="mCats">🗂️ 管理分類與欄位</button>
+    <button id="mPw">🔑 變更主密碼</button>
+    <button id="mReset" class="danger">🗑️ ${CLOUD_MODE ? '刪除這個帳戶' : '從這台裝置刪除這個帳戶'}<small>${CLOUD_MODE ? `會在所有同步的裝置上刪除「${esc(profileName(curPid))}」，其他帳戶和已下載的檔案不受影響。` : `只刪這台瀏覽器裡「${esc(profileName(curPid))}」的資料，其他帳戶和已下載的檔案不受影響。`}</small></button>
+    <input type="file" id="mFile" accept=".json,.html,.htm,application/json,text/html" class="hidden">
+    <p style="color:var(--muted);font-size:12px;text-align:center;margin:6px 0 0">版本 ${APP_VERSION}</p>
+  </div>`, `<button id="mClose">關閉</button>`);
+  $('#mClose').onclick = closeModal;
+  $('#mDownload').onclick = async ()=>{ await downloadApp(); closeModal(); };
+  $('#mBackup').onclick = async ()=>{
+    const blob = await sealVault(); setLocal(curPid, null, blob); pushCloud(curPid);
+    const refs = vault.entries.flatMap(e=>(e.photos||[]).map(p=>p.id));
+    const images = await collectImages(curPid, refs);
+    const out = images.length ? JSON.stringify(Object.assign(JSON.parse(blob), {images})) : blob;
+    await saveFile(out, `科學符號備份_${profileName(curPid)}_${stamp()}.json`, 'application/json'); closeModal();
+  };
+  $('#mImport').onclick = ()=>$('#mFile').click();
+  $('#mFile').onchange = async e=>{ const f = e.target.files[0]; e.target.value = ''; if(f){ closeModal(); await importFile(f); } };
+  $('#mCats').onclick = manageCats;
+  $('#mPw').onclick = changePw;
+  $('#mAcct2').onclick = showAccounts;
+  if($('#mLogout')) $('#mLogout').onclick = async ()=>{
+    if(!await confirmBox('確定登出雲端帳號嗎？這台裝置上的加密資料會保留，下次登入同一個帳號就能繼續使用。', '登出')) return;
+    try{ await firebase.auth().signOut(); }catch(e){} location.reload();
+  };
+  $('#mLock').onclick = ()=>{ closeModal(); showLock(curPid); };
+  $('#mBatch').onclick = batchAdd;
+  $('#mRename').onclick = renameAccount;
+  $('#mReset').onclick = async ()=>{
+    const name = profileName(curPid);
+    if(await confirmBox(CLOUD_MODE ? `確定刪除帳戶「${name}」嗎？所有同步的裝置都會一起刪除。（已下載的 app 檔或備份不受影響）` : `確定從這台裝置刪除帳戶「${name}」的資料嗎？（已下載的 app 檔或備份不受影響）`, '刪除')){
+      const pid = curPid; delLocal(pid); pushCloud(pid, true); srcPref[pid] = 'embedded'; curPid = null; toast('已刪除'); showLock();
+    }
+  };
+};
+function stamp(){ const d=new Date(), p=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; }
+async function saveFile(content, name, type){
+  if(IN_CLAUDE){
+    if(!downloadsApi){ toast('這裡暫時無法下載檔案'); return false; }
+    try{ await downloadsApi.save({filename:name, data:content}); return true; }
+    catch(e){ toast('沒有下載'); return false; }
+  }
+  const url = URL.createObjectURL(new Blob([content], {type}));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 2000);
+  return true;
+}
+async function downloadApp(){
+  const blob = await sealVault(); setLocal(curPid, null, blob); pushCloud(curPid);
+  const refs = vault.entries.flatMap(e=>(e.photos||[]).map(p=>p.id));
+  const profiles = [];
+  for(const p of allProfiles()){
+    const b = p.id===curPid ? blob : pickBlob(p.id);
+    if(!b) continue;
+    const images = await collectImages(p.id, p.id===curPid ? refs : []);
+    profiles.push(images.length ? {id:p.id, name:p.name, blob:JSON.parse(b), images} : {id:p.id, name:p.name, blob:JSON.parse(b)});
+  }
+  const data = JSON.stringify({profiles}).replace(/</g,'\\u003c');
+  const html = SOURCE_HTML.replace(/(<script id="vault-data" type="application\/json">)[\s\S]*?(<\/script>)/, (m,a,b)=>a + data + b);
+  if(!await saveFile(html, '科學符號.html', 'text/html')) return;
+  setDirty(false); toast(CLOUD_MODE ? `已下載離線備份（含 ${profiles.length} 個帳戶）` : `已下載（含 ${profiles.length} 個帳戶），請用新檔取代舊檔`);
+}
+
+function changePw(forced){
+  openModal(forced ? '請先設定你自己的主密碼' : '變更主密碼', `
+    ${forced ? '<p style="color:var(--muted);font-size:13px;margin-top:0;line-height:1.6">這份資料目前是用臨時主密碼加密的，請換成只有你知道的主密碼（至少 8 字）。</p>' : ''}
+    <div class="field"><label>目前主密碼</label><input type="password" id="cOld"></div>
+    <div class="field"><label>新主密碼（至少 8 字）</label><input type="password" id="cNew"></div>
+    <div class="field"><label>再輸入一次新主密碼</label><input type="password" id="cNew2"></div>
+    <div class="err" id="cErr"></div>`, `<button id="cCancel">取消</button><button class="primary" id="cOk">變更</button>`);
+  $('#cCancel').onclick = closeModal;
+  $('#cOk').onclick = async ()=>{
+    const err = $('#cErr');
+    try{ await openBlob(getLocal(curPid) || await sealVault(), $('#cOld').value); }catch(e){ err.textContent='目前主密碼錯誤'; return; }
+    const n = $('#cNew').value;
+    if(n.length<8){ err.textContent='新主密碼至少 8 字'; return; }
+    if(n!==$('#cNew2').value){ err.textContent='兩次輸入不一致'; return; }
+    salt = crypto.getRandomValues(new Uint8Array(16)); key = await deriveKey(n, salt);
+    delete vault.mustChangePw;
+    await persist(); closeModal(); toast('主密碼已變更，記得重新下載 app 檔到其他裝置');
+  };
+}
+
+/* ---------- 帳戶 ---------- */
+function showAccounts(){
+  const list = allProfiles();
+  openModal('切換帳戶', `<div class="menu-list">
+    ${list.map(p=>`<button data-pid="${esc(p.id)}" ${p.id===curPid?'style="border-color:var(--accent)"':''}>👤 ${esc(p.name)}
+      <small>${p.id===curPid?'目前使用中':'點選後輸入該帳戶的主密碼'}</small></button>`).join('')}
+    <button data-pid="${NEW_ACCT}" style="color:var(--accent)">＋ 新增帳戶<small>每個帳戶有自己的主密碼與資料，彼此看不到。</small></button>
+  </div>`, `<button id="aClose">關閉</button>`);
+  $('#aClose').onclick = closeModal;
+  document.querySelectorAll('#modalRoot [data-pid]').forEach(b=>b.onclick=()=>{
+    const pid = b.dataset.pid; if(pid===curPid){ closeModal(); return; }
+    showLock(pid);
+  });
+}
+function renameAccount(){
+  openModal('重新命名帳戶', `<div class="field"><label>帳戶名稱</label><input id="rName" maxlength="30" value="${esc(profileName(curPid))}"></div><div class="err" id="rErr"></div>`,
+    `<button id="rCancel">取消</button><button class="primary" id="rOk">儲存</button>`);
+  $('#rCancel').onclick = closeModal;
+  $('#rOk').onclick = async ()=>{
+    const n = $('#rName').value.trim();
+    if(!n){ $('#rErr').textContent='請輸入名稱'; return; }
+    if(allProfiles().some(p=>p.name===n && p.id!==curPid)){ $('#rErr').textContent='已有同名帳戶'; return; }
+    setLocal(curPid, n, null); await persist(); $('#acctLabel').textContent = n; closeModal(); toast('已重新命名');
+  };
+}
+
+/* ---------- 批次新增：貼上文字自動拆成多筆 ----------
+   支援兩種寫法：
+   1) 每兩行一組：第一行帳號（括號內為備註），第二行密碼
+   2) 「類別：/帳戶：/密碼：/備註：」逐行寫，空一行分隔 */
+const MAIL_DOMAINS = [[/gmail\./i,'Gmail'],[/(hotmail|outlook|live|msn)\./i,'Hotmail'],[/yahoo\./i,'Yahoo']];
+function splitNote(line){
+  const m = line.match(/^(.*?)\s*[（(]\s*(.*?)\s*[)）]?\s*$/);
+  return m && m[1] ? {acct:m[1].trim(), note:m[2].trim()} : {acct:line.trim(), note:''};
+}
+function parseBatch(text){
+  const lines = text.split(/\r?\n/).map(l=>l.trim());
+  const keyRe = /^(類別|名稱|帳戶|帳號|密碼|備註)\s*[:：]\s*(.*)$/;
+  const out = [];
+  if(lines.some(l=>keyRe.test(l))){
+    let cur = null;
+    const flush = ()=>{ if(cur && (cur.acct || cur.pw)) out.push(cur); cur = null; };
+    lines.forEach(l=>{
+      if(!l){ flush(); return; }
+      const m = l.match(keyRe); if(!m) return;
+      cur = cur || {acct:'', pw:'', note:'', name:''};
+      const k = m[1], v = m[2].trim();
+      if(k==='類別' || k==='名稱'){ if(cur.name) { flush(); cur = {acct:'', pw:'', note:'', name:''}; } cur.name = v; }
+      else if(k==='帳戶' || k==='帳號') cur.acct = v;
+      else if(k==='密碼') cur.pw = v;
+      else cur.note = v;
+    });
+    flush();
+  }else{
+    const nonEmpty = lines.filter(Boolean);
+    for(let i=0;i<nonEmpty.length;i+=2){
+      const a = splitNote(nonEmpty[i]);
+      out.push({acct:a.acct, note:a.note, pw:nonEmpty[i+1] || '', name:''});
+    }
+  }
+  return out;
+}
+function batchAdd(){
+  const startCat = (curCat!=='all' ? curCat : (vault.categories.some(c=>c.id==='mail') ? 'mail' : vault.categories[0].id));
+  const opts = vault.categories.map(x=>`<option value="${esc(x.id)}" ${x.id===startCat?'selected':''}>${esc(x.icon)} ${esc(x.name)}</option>`).join('');
+  openModal('批次新增', `
+    <div class="field"><label>新增到分類</label><select id="bCat">${opts}</select></div>
+    <div class="field"><label>貼上資料（每兩行一組：帳號（備註）／密碼）</label>
+      <textarea id="bText" rows="8" spellcheck="false" placeholder="tingliray@gmail.com(放垚睿照片）&#10;tingli99&#10;&#10;example@yahoo.com&#10;password123"></textarea></div>
+    <div id="bPrev" style="font-size:13px"></div>`,
+    `<button id="bCancel">取消</button><button class="primary" id="bOk" disabled>新增</button>`);
+  let rows = [];
+  const preview = ()=>{
+    const c = catOf($('#bCat').value);
+    const acctField = (c.fields.find(f=>!f.secret) || {label:'帳號'}).label;
+    const pwField = c.fields.some(f=>f.label==='密碼') ? '密碼' : ((c.fields.find(f=>f.secret) || {label:'密碼'}).label);
+    const existing = new Set(vault.entries.filter(e=>e.cat===c.id).map(e=>(e.values[acctField]||'').toLowerCase()));
+    const seen = new Set();
+    rows = parseBatch($('#bText').value).map(r=>{
+      let name = r.name;
+      if(!name){ const d = MAIL_DOMAINS.find(([re])=>re.test(r.acct)); if(d && (c.nameOptions||[]).includes(d[1])) name = d[1]; }
+      if(!name) name = r.acct || '（未命名）';
+      const key = r.acct.toLowerCase();
+      const status = !r.acct ? '缺帳號' : (existing.has(key) ? '已存在' : (seen.has(key) ? '重複' : ''));
+      seen.add(key);
+      return {...r, name, acctField, pwField, status, pick: !status && !!r.acct};
+    });
+    if(!rows.length){ $('#bPrev').innerHTML = ''; $('#bOk').disabled = true; $('#bOk').textContent = '新增'; return; }
+    $('#bPrev').innerHTML = `<div style="color:var(--muted);margin-bottom:6px">預覽（${rows.length} 組，已存在或重複的預設不新增）：</div>` + rows.map((r,i)=>`
+      <label class="card" style="display:flex;gap:8px;align-items:flex-start;padding:8px 10px;margin-bottom:6px;cursor:pointer">
+        <input type="checkbox" data-bi="${i}" ${r.pick?'checked':''} style="width:auto;margin-top:3px">
+        <span style="flex:1;min-width:0;line-height:1.5"><b>${esc(r.name)}</b>${r.status?` <span class="tag" style="background:#fdecec;color:var(--danger)">${esc(r.status)}</span>`:''}<br>
+        ${esc(r.acctField)}：${esc(r.acct)}<br>${esc(r.pwField)}：${r.pw ? '••••••' : '<span style="color:var(--danger)">（空白）</span>'}${r.note?`<br>備註：${esc(r.note)}`:''}</span></label>`).join('');
+    $('#bPrev').querySelectorAll('[data-bi]').forEach(cb=>cb.onchange=()=>{ rows[+cb.dataset.bi].pick = cb.checked; updateBtn(); });
+    updateBtn();
+  };
+  const updateBtn = ()=>{ const n = rows.filter(r=>r.pick).length; $('#bOk').disabled = !n; $('#bOk').textContent = n ? `新增 ${n} 筆` : '新增'; };
+  $('#bText').addEventListener('input', preview); $('#bCat').onchange = preview;
+  $('#bCancel').onclick = closeModal;
+  $('#bOk').onclick = async ()=>{
+    const cat = $('#bCat').value, now = Date.now(), picked = rows.filter(r=>r.pick);
+    picked.forEach(r=>{
+      const values = {}; if(r.acct) values[r.acctField] = r.acct; if(r.pw) values[r.pwField] = r.pw; if(r.note) values['備註'] = r.note;
+      vault.entries.push({id:uid(), cat, name:r.name, values, updated:now});
+      const cc = vault.categories.find(x=>x.id===cat);
+      if(cc && r.name!=='（未命名）'){ cc.nameOptions = cc.nameOptions || []; if(!cc.nameOptions.includes(r.name)) cc.nameOptions.push(r.name); }
+    });
+    curCat = cat; openId = null; closeModal(); await persist(); render(); toast(`已新增 ${picked.length} 筆`);
+  };
+  setTimeout(()=>{ const el = $('#bText'); if(el) el.focus(); }, 30);
+}
+
+function manageCats(){
+  const draw = ()=>{
+    const rows = vault.categories.map((c,i)=>`
+      <div class="card" style="padding:10px 12px;margin-bottom:8px">
+        <div class="inline" style="display:flex;gap:6px;margin-bottom:6px">
+          <input data-ci="${i}" data-k="icon" value="${esc(c.icon)}" style="width:56px;flex:none;text-align:center">
+          <input data-ci="${i}" data-k="name" value="${esc(c.name)}">
+          <button type="button" data-up="${i}" ${i===0?'disabled':''}>↑</button>
+          <button type="button" class="danger" data-delc="${i}">✕</button>
+        </div>
+        <label style="font-size:12px;color:var(--muted)">固定欄位（不能修改）</label>
+        <div style="font-size:13px;margin:2px 0 8px">🔒 名稱、${esc((fixedFieldsOf(c).acct||{label:'帳號'}).label)}、密碼、備註</div>
+        <label style="font-size:12px;color:var(--muted)">其他欄位（可新增或刪除）</label>
+        <input data-ci="${i}" data-k="fields" value="${esc(otherFieldsText(c))}" placeholder="例如：網址、持有人、*交易密碼" style="margin-bottom:6px">
+        <label style="font-size:13px;display:flex;align-items:center;gap:6px;margin-bottom:6px;cursor:pointer">
+          <input type="checkbox" data-ci="${i}" data-k="photos" ${c.photos?'checked':''} style="width:auto"> 可以放照片</label>
+        <label style="font-size:12px;color:var(--muted)">名稱選單的選項</label>
+        <input data-ci="${i}" data-k="nameOptions" value="${esc((c.nameOptions||[]).join('、'))}" placeholder="用「、」分隔">
+      </div>`).join('');
+    openModal('管理分類與欄位', `<p style="color:var(--muted);font-size:13px;margin-top:0;line-height:1.6">
+      欄位和選項都用「、」分隔；欄位名稱前加 <b>*</b> 表示是要遮蔽的密碼欄位。<br>
+      刪掉欄位或選項不會刪除已存的資料：已填過的內容會改成「自訂」欄位繼續顯示。</p>${rows}
+      <button type="button" id="addCat" class="ghost" style="color:var(--accent);padding-left:0">＋ 新增分類</button>`,
+      `<button id="gCancel">取消</button><button class="primary" id="gSave">儲存</button>`);
+    const collect = ()=>{
+      document.querySelectorAll('#modalRoot [data-ci]').forEach(el=>{
+        const c = vault.categories[+el.dataset.ci], k = el.dataset.k, v = el.value.trim();
+        if(k==='photos'){ c.photos = el.checked; return; }
+        if(k==='fields') applyOtherFields(c, v);
+        else if(k==='nameOptions') c.nameOptions = Array.from(new Set(v.split(/[、,，]/).map(s=>s.trim()).filter(Boolean)));
+        else c[k] = v || (k==='icon'?'📁':'未命名');
+      });
+    };
+    document.querySelectorAll('#modalRoot [data-up]').forEach(b=>b.onclick=()=>{ collect(); const i=+b.dataset.up; const a=vault.categories; [a[i-1],a[i]]=[a[i],a[i-1]]; draw(); });
+    document.querySelectorAll('#modalRoot [data-delc]').forEach(b=>b.onclick=()=>{
+      collect(); const c = vault.categories[+b.dataset.delc]; const n = vault.entries.filter(e=>e.cat===c.id).length;
+      if(n){ toast(`「${c.name}」還有 ${n} 筆資料：請到該分類頁面按「🗑️ 刪除分類」，可以把資料一起移走`); return; }
+      if(vault.categories.length<=1){ toast('至少保留一個分類'); return; }
+      vault.deletedCats = Array.from(new Set((vault.deletedCats || []).concat([vault.categories[+b.dataset.delc].id])));
+      vault.categories.splice(+b.dataset.delc,1); draw();
+    });
+    $('#addCat').onclick = ()=>{ collect(); vault.categories.push(makeCategory('新分類')); draw(); };
+    $('#gCancel').onclick = ()=>{ closeModal(); reloadFromMemory(); };
+    $('#gSave').onclick = async ()=>{ collect(); snapshot = null; await persist(); closeModal(); if(curCat!=='all' && !vault.categories.some(c=>c.id===curCat)) curCat='all'; render(); toast('已儲存'); };
+  };
+  snapshot = JSON.stringify(vault.categories);
+  draw();
+}
+let snapshot = null;
+function reloadFromMemory(){ if(snapshot){ vault.categories = JSON.parse(snapshot); snapshot = null; } render(); }
+
+
+$('#lockVer').textContent = '版本 ' + APP_VERSION;
+async function fbBoot(){
+  $('#lock').classList.add('hidden');
+  firebase.initializeApp(window.FIREBASE_CONFIG);
+  const auth = firebase.auth(); fbDb = firebase.firestore();
+  try{ await fbDb.enablePersistence({synchronizeTabs:true}); }catch(e){}
+  const user = await new Promise(ok=>{ const off = auth.onAuthStateChanged(u=>{ off(); ok(u); }); });
+  auth.onAuthStateChanged(u=>{ if((u && u.uid) !== (fbUser && fbUser.uid)) location.reload(); });
+  if(!user){ showLogin(auth); return; }
+  fbUser = user; setStorageNamespace(user.uid);
+  showLock(); initCloud();
+}
+function showLogin(auth){
+  $('#login').classList.remove('hidden');
+  const err = $('#lgErr'), msg = c=>({
+    'auth/invalid-credential':'Email 或登入密碼不正確', 'auth/wrong-password':'Email 或登入密碼不正確', 'auth/user-not-found':'Email 或登入密碼不正確',
+    'auth/email-already-in-use':'這個 Email 已經註冊過，請直接登入', 'auth/weak-password':'登入密碼至少要 6 個字',
+    'auth/invalid-email':'Email 格式不正確', 'auth/missing-password':'請輸入登入密碼', 'auth/network-request-failed':'沒有網路連線，請稍後再試',
+    'auth/too-many-requests':'嘗試太多次，請稍後再試'})[c] || ('發生錯誤（' + c + '）');
+  const em = ()=>$('#lgEmail').value.trim(), pw = ()=>$('#lgPw').value;
+  const run = async fn=>{ err.textContent = ''; try{ await fn(); }catch(e){ err.textContent = msg(e && e.code); } };
+  $('#loginForm').onsubmit = e=>{ e.preventDefault(); run(()=>auth.signInWithEmailAndPassword(em(), pw())); };
+  $('#lgUp').onclick = ()=>run(()=>auth.createUserWithEmailAndPassword(em(), pw()));
+  $('#lgReset').onclick = ()=>run(async ()=>{
+    if(!em()){ err.textContent = '請先輸入 Email'; return; }
+    await auth.sendPasswordResetEmail(em()); err.style.color = 'var(--ok)'; err.textContent = '已寄出重設登入密碼的信，請到信箱收信（也看一下垃圾郵件）';
+  });
+  setTimeout(()=>{ const el = $('#lgEmail'); if(el) el.focus(); }, 50);
+}
+if(FB_MODE){
+  fbBoot();
+  if('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))){
+    const reg = ()=>navigator.serviceWorker.register('./sw.js').catch(()=>{});
+    if(document.readyState === 'complete') reg(); else addEventListener('load', reg);
+  }
+}else{
+  seedEmbeddedImages();
+  showLock();
+  initCloud();
+}
+})();
+</script>
+</body>
+</html>

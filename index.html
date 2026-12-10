@@ -176,8 +176,10 @@ main{flex:1;overflow:auto;padding:12px;padding-bottom:calc(110px + env(safe-area
       <input id="acctName" type="text" placeholder="帳戶名稱（例如：我、婷婷）" class="hidden" maxlength="30">
       <input id="pw1" type="password" placeholder="主密碼" autocomplete="current-password">
       <input id="pw2" type="password" placeholder="再輸入一次主密碼" class="hidden" autocomplete="new-password">
+      <label id="rememberRow" class="hidden" style="display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;color:var(--muted);margin:2px 0 8px;cursor:pointer"><input type="checkbox" id="rememberDev" checked style="width:auto;margin:0">記住這台裝置（之後不用再輸入主密碼）</label>
       <button class="primary" type="submit" id="lockBtn">解鎖</button>
     </form>
+    <button id="quickUnlock" class="primary hidden" type="button" style="width:100%;margin-top:8px">🔓 一鍵解鎖（這台裝置已記住）</button>
     <div class="err" id="lockErr"></div>
     <p id="srcSwitch" class="hidden" style="font-size:12px;background:var(--accent-weak);border-radius:8px;padding:8px 10px;margin:10px 0 0"></p>
     <p style="margin:12px 0 0;font-size:13px"><a href="#" id="lockImport">📥 從備份檔或 app 檔匯入資料</a></p>
@@ -254,7 +256,7 @@ function setStorageNamespace(uid){   // GitHub 版：每個登入帳號在這台
   IDB_NAME = 'kexue-img-' + uid; idbP = null;
 }
 const IDLE_MS = 5 * 60 * 1000;
-const APP_VERSION = 'v32（2026-12-10）';
+const APP_VERSION = 'v33（2026-12-10）';
 const IN_CLAUDE = !!(window.claude && typeof window.claude.use === 'function');   // 是否在 Claude 的 artifact 裡開啟
 const FB_MODE = !IN_CLAUDE && !!(window.firebase && window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey && !/請填|YOUR_/.test(window.FIREBASE_CONFIG.apiKey));   // GitHub 版：用 Firebase 同步
 const CLOUD_MODE = IN_CLAUDE || FB_MODE;
@@ -945,9 +947,59 @@ async function importFile(file){
 $('#lockImport').onclick = e=>{ e.preventDefault(); $('#lockFile').click(); };
 $('#lockFile').onchange = async e=>{ const f = e.target.files[0]; e.target.value = ''; if(f) await importFile(f); };
 
+/* ---------- 記住這台裝置（GitHub 版） ---------- */
+// 主密碼用「只存在這台裝置、無法匯出」的金鑰加密後存在本機；登出或按「忘記」就清掉
+function remKey(){ return 'kexue.' + (fbUser ? fbUser.uid : '_') + '.remember'; }
+function remList(){ try{ return JSON.parse(localStorage.getItem(remKey()) || '{}') || {}; }catch(e){ return {}; } }
+function remSave(o){ try{ if(Object.keys(o).length) localStorage.setItem(remKey(), JSON.stringify(o)); else localStorage.removeItem(remKey()); }catch(e){} }
+function remHas(pid){ return FB_MODE && !!remList()[pid]; }
+function devKeyDb(){ return new Promise((ok, no)=>{ const r = indexedDB.open('kexue-device', 1);
+  r.onupgradeneeded = ()=>r.result.createObjectStore('k'); r.onsuccess = ()=>ok(r.result); r.onerror = ()=>no(r.error); }); }
+async function devKey(create){
+  const db = await devKeyDb(), id = fbUser ? fbUser.uid : '_';
+  const get = ()=>new Promise((ok, no)=>{ const q = db.transaction('k').objectStore('k').get(id); q.onsuccess = ()=>ok(q.result); q.onerror = ()=>no(q.error); });
+  let k = await get();
+  if(!k && create){
+    k = await crypto.subtle.generateKey({name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+    await new Promise((ok, no)=>{ const t = db.transaction('k','readwrite'); t.objectStore('k').put(k, id); t.oncomplete = ok; t.onerror = ()=>no(t.error); });
+  }
+  return k || null;
+}
+async function remSet(pid, pw){
+  try{
+    const k = await devKey(true), iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, k, enc.encode(pw));
+    const o = remList(); o[pid] = {iv:b64(iv), ct:b64(ct)}; remSave(o); return true;
+  }catch(e){ return false; }
+}
+async function remGet(pid){
+  const r = remList()[pid]; if(!r) return null;
+  try{ const k = await devKey(false); if(!k) return null;
+    return dec.decode(await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(r.iv)}, k, unb64(r.ct))); }catch(e){ return null; }
+}
+function remDel(pid){ const o = remList(); if(pid==null){ remSave({}); return; } delete o[pid]; remSave(o); }
+let autoBusy = false, remMsg = '';
+async function autoUnlock(pid){
+  if(autoBusy) return; autoBusy = true;
+  try{ await autoUnlock2(pid); }finally{ autoBusy = false; }
+}
+async function autoUnlock2(pid){
+  const pw = await remGet(pid);
+  if(pw==null){ remDel(pid); showLock(pid, {manual:true}); return; }
+  if(curPid!==pid || !$('#app').classList.contains('hidden')) return;
+  const ok = await unlockWith(pw, true);
+  if(!ok){ remDel(pid); $('#pw1').value = ''; $('#lockHint').textContent = `輸入「${profileName(pid)}」的主密碼解鎖`; $('#lockErr').textContent = remMsg = '記住的主密碼已失效（可能在其他裝置變更過），請重新輸入'; showRemUi(pid, false); }
+}
+function showRemUi(pid, manual){
+  const creating = pid===NEW_ACCT;
+  $('#rememberRow').classList.toggle('hidden', !FB_MODE);
+  $('#quickUnlock').classList.toggle('hidden', !(manual && !creating && remHas(pid)));
+}
+$('#quickUnlock').onclick = ()=>autoUnlock(curPid);
+
 /* ---------- 鎖定畫面 ---------- */
 const NEW_ACCT = '__new__';
-function showLock(pid){
+function showLock(pid, opt){
   key = null; vault = null; openId = null; revealed.clear(); curCat = 'all'; clearImageCache();
   $('#search').value = '';
   $('#app').classList.add('hidden'); $('#lock').classList.remove('hidden');
@@ -979,13 +1031,17 @@ function showLock(pid){
     sw.classList.remove('hidden');
     $('#srcToggle').onclick = ev=>{ ev.preventDefault(); srcPref[pid] = usingA ? 'local' : 'embedded'; showLock(pid); };
   }else sw.classList.add('hidden');
+  const manual = !!(opt && opt.manual);
+  if(remMsg && !creating && !remHas(pid)) $('#lockErr').textContent = remMsg;
+  showRemUi(pid, manual);
+  if(!creating && !manual && remHas(pid)){ $('#lockHint').textContent = '解鎖中…'; autoUnlock(pid); return; }
   setTimeout(()=>{ const el = creating && profiles.length ? $('#acctName') : $('#pw1'); if(el) el.focus(); }, 50);
 }
-$('#acctSel').addEventListener('change', ()=>showLock($('#acctSel').value));
+$('#acctSel').addEventListener('change', ()=>showLock($('#acctSel').value, {manual:true}));
 ['#pw1','#pw2','#acctName'].forEach(sel=>$(sel).addEventListener('input', ()=>{ lockTouched = true; }));
-$('#lockForm').addEventListener('submit', async e=>{
-  e.preventDefault();
-  const pw = $('#pw1').value, err = $('#lockErr'), btn = $('#lockBtn');
+$('#lockForm').addEventListener('submit', e=>{ e.preventDefault(); unlockWith($('#pw1').value, false); });
+async function unlockWith(pw, auto){
+  const err = $('#lockErr'), btn = $('#lockBtn');
   err.textContent = '';
   if(!window.crypto || !crypto.subtle){ err.textContent = '這個瀏覽器不支援加密功能，請改用 Chrome / Edge / Safari。'; return; }
   btn.disabled = true;
@@ -1046,18 +1102,21 @@ $('#lockForm').addEventListener('submit', async e=>{
     $('#acctLabel').textContent = profileName(curPid);
     $('#lock').classList.add('hidden'); $('#app').classList.remove('hidden');
     $('#pw1').value = ''; $('#pw2').value = '';
+    remMsg = '';
+    if(FB_MODE && !auto){ if($('#rememberDev').checked) await remSet(curPid, pw); else remDel(curPid); }
     render(); bumpIdle();
     if(vault.mustChangePw) changePw(true);
+    return true;
   }finally{ btn.disabled = false; }
-});
+}
 $('#acctBtn').onclick = ()=>showAccounts();
 $('#navMore').onclick = ()=>{ const w = $('#navwrap'); w.classList.toggle('open'); $('#navMore').textContent = w.classList.contains('open') ? '收合' : '⋯'; };
 $('#cloud').onclick = ()=>toast($('#cloud').title || '');
 
 /* ---------- 自動鎖定 ---------- */
-function bumpIdle(){ clearTimeout(idleTimer); if(key) idleTimer = setTimeout(()=>showLock(curPid), IDLE_MS); }
+function bumpIdle(){ clearTimeout(idleTimer); if(key && !remHas(curPid)) idleTimer = setTimeout(()=>showLock(curPid), IDLE_MS); }
 ['click','keydown','touchstart','scroll'].forEach(ev=>document.addEventListener(ev, bumpIdle, {passive:true, capture:true}));
-$('#lockNow').onclick = ()=>showLock(curPid);
+$('#lockNow').onclick = ()=>showLock(curPid, {manual:true});
 
 /* ---------- 畫面 ---------- */
 function catOf(id){ return vault.categories.find(c=>c.id===id) || {id, name:'未分類', icon:'📁', fields:[{label:'帳號'},{label:'密碼',secret:true}]}; }
@@ -1595,6 +1654,7 @@ $('#menuBtn').onclick = ()=>{
     <button id="mDownload">💾 下載 app 檔（含加密資料）<small>${CLOUD_MODE ? '離線備份：產生一個含所有帳戶的「科學符號.html」，沒網路也能打開。' : '產生一個新的「科學符號.html」，把它傳到手機或其他電腦，就能用同一個主密碼開啟。'}</small></button>
     <button id="mBackup">📦 匯出加密備份 (.json)<small>只有目前這個帳戶的資料，適合存檔備份。</small></button>
     <button id="mImport">📥 匯入備份檔或 app 檔<small>匯入的資料會新增為獨立帳戶，不會覆蓋現有資料。</small></button>
+    ${remHas(curPid) ? `<button id="mForget">🔓 不再記住這台裝置<small>目前打開就會自動解鎖；取消後需要輸入主密碼。</small></button>` : ''}
     ${FB_MODE && fbUser ? `<button id="mLogout">🚪 登出雲端帳號<small>${esc(fbUser.email || '')}</small></button>` : ''}
     <button id="mBatch">📋 批次新增（貼上文字）<small>一次貼上多組「帳號（備註）＋密碼」，自動拆成多筆資料。</small></button>
     <button id="mRename">✏️ 重新命名這個帳戶</button>
@@ -1620,15 +1680,20 @@ $('#menuBtn').onclick = ()=>{
   $('#mAcct2').onclick = showAccounts;
   if($('#mLogout')) $('#mLogout').onclick = async ()=>{
     if(!await confirmBox('確定登出雲端帳號嗎？這台裝置上的加密資料會保留，下次登入同一個帳號就能繼續使用。', '登出')) return;
+    remDel(null);
     try{ await firebase.auth().signOut(); }catch(e){} location.reload();
   };
-  $('#mLock').onclick = ()=>{ closeModal(); showLock(curPid); };
+  $('#mLock').onclick = ()=>{ closeModal(); showLock(curPid, {manual:true}); };
+  if($('#mForget')) $('#mForget').onclick = async ()=>{
+    if(!await confirmBox('這台裝置將不再記住「' + profileName(curPid) + '」的主密碼，下次打開要重新輸入。', '確定')) return;
+    remDel(curPid); closeModal(); toast('已取消記住這台裝置'); bumpIdle();
+  };
   $('#mBatch').onclick = batchAdd;
   $('#mRename').onclick = renameAccount;
   $('#mReset').onclick = async ()=>{
     const name = profileName(curPid);
     if(await confirmBox(CLOUD_MODE ? `確定刪除帳戶「${name}」嗎？所有同步的裝置都會一起刪除。（已下載的 app 檔或備份不受影響）` : `確定從這台裝置刪除帳戶「${name}」的資料嗎？（已下載的 app 檔或備份不受影響）`, '刪除')){
-      const pid = curPid; delLocal(pid); pushCloud(pid, true); srcPref[pid] = 'embedded'; curPid = null; toast('已刪除'); showLock();
+      const pid = curPid; delLocal(pid); remDel(pid); pushCloud(pid, true); srcPref[pid] = 'embedded'; curPid = null; toast('已刪除'); showLock();
     }
   };
 };
@@ -1676,6 +1741,7 @@ function changePw(forced){
     if(n!==$('#cNew2').value){ err.textContent='兩次輸入不一致'; return; }
     salt = crypto.getRandomValues(new Uint8Array(16)); key = await deriveKey(n, salt);
     delete vault.mustChangePw;
+    if(remHas(curPid)) await remSet(curPid, n);
     await persist(); closeModal(); toast('主密碼已變更，記得重新下載 app 檔到其他裝置');
   };
 }

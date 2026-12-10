@@ -1,7 +1,7 @@
 // 科學符號：離線用的 Service Worker
 // 網頁檔：先連網路拿最新版，沒網路時用上次存的；Firebase 程式庫：用存好的（網址有版本號）
 // Firebase 的登入與資料連線不經過這裡；資料另外加密存在這台裝置，沒網路也能解鎖查看
-const CACHE = 'kexue-v1';
+const CACHE = 'kexue-v2';
 const SHELL = ['./', './index.html', './firebase-config.js', './manifest.json', './icon.svg', './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));

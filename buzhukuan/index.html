@@ -340,7 +340,7 @@ function getPhoto(id){
   })());
   return photoWait.get(id);
 }
-function hydrate(root){(root||document).querySelectorAll('img[data-pid]').forEach(im=>{const id=im.dataset.pid,u=photoCache.get(id);if(u){if(im.getAttribute('src')!==u)im.src=u}else getPhoto(id).then(x=>{if(x)document.querySelectorAll('img[data-pid="'+id+'"]').forEach(i=>{if(i.getAttribute('src')!==x)i.src=x})})})}
+function hydrate(root){const R=root||document,L=[...R.querySelectorAll('img[data-pid]')];if(R.matches&&R.matches('img[data-pid]'))L.push(R);L.forEach(im=>{const id=im.dataset.pid,u=photoCache.get(id);if(u){if(im.getAttribute('src')!==u)im.src=u}else getPhoto(id).then(x=>{if(x)document.querySelectorAll('img[data-pid="'+id+'"]').forEach(i=>{if(i.getAttribute('src')!==x)i.src=x})})})}
 new MutationObserver(ms=>{for(const m of ms)for(const nd of m.addedNodes)if(nd.nodeType===1)hydrate(nd)}).observe(document.documentElement,{childList:true,subtree:true});
 const picIds=r=>Array.isArray(r?.storePics)?r.storePics.filter(okId):[];
 const safeImg=s=>typeof s==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s)?s:'';

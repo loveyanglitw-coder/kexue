@@ -206,6 +206,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--ink);border-bottom:0}
 .lgRow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .upl{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:16px;color:var(--ink)}
 .tm{display:flex;gap:10px;align-items:flex-start}
+.logo{position:relative;overflow:hidden}.logo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 .one{position:relative;width:min(260px,100%);aspect-ratio:4/3;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:var(--bg);display:grid;place-items:center;color:var(--mut);font-size:13px}
 .one.wide{width:min(420px,100%)}
 .one img{width:100%;height:100%;object-fit:contain;background:#fff;display:block;cursor:zoom-in}
@@ -346,7 +347,7 @@ const safeImg=s=>typeof s==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za
 const logoSrc=r=>{const L=logoIdsOf(r);return L.length?picUrl(L[0]):safeImg(r?.logo)};
 const unitOf=r=>(r?.unit||r?.incub||'').trim();
 const allIds=r=>[...picIds(r),...logoIdsOf(r),r?.briefId].filter(okId);
-const logoHtml=r=>{const L=logoIdsOf(r),s=L.length?picUrl(L[0]):safeImg(r?.logo);return s?`<div class="logo"><img src="${s}"${L.length?` data-pid="${L[0]}"`:''} alt="商標" style="width:100%;height:100%;object-fit:contain;border-radius:inherit"></div>`:`<div class="logo" aria-hidden="true">${esc((r.team||'?').slice(0,1))}</div>`};
+const logoHtml=r=>{const L=logoIdsOf(r),s=L.length?picUrl(L[0]):safeImg(r?.logo);return s?`<div class="logo"><img src="${s}"${L.length?` data-pid="${L[0]}"`:''} alt="商標"></div>`:`<div class="logo" aria-hidden="true">${esc((r.team||'?').slice(0,1))}</div>`};
 function toast(t){const e=$('toast');e.textContent=t;e.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hide'),2400)}
 function shrinkBlob(file,m){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(),'image/jpeg',.86)};im.onerror=()=>{URL.revokeObjectURL(u);no()};im.src=u})}
 async function upload(f){const b=await shrinkBlob(f,1600);const a=await assets.upload(b);if(!okId(a?.id))throw 0;newUp.push(a.id);return a.id}
